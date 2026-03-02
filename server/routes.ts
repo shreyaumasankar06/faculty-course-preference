@@ -1,16 +1,263 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
+import { api } from "@shared/routes";
+import { z } from "zod";
+import jwt from "jsonwebtoken";
+import bcrypt from "bcrypt";
+import cookieParser from "cookie-parser";
+
+const JWT_SECRET = process.env.SESSION_SECRET || "your-secret-key";
+
+async function seedDatabase() {
+  try {
+    const admin = await storage.getUserByEmail("admin@university.edu");
+    if (!admin) {
+      const passwordHash = await bcrypt.hash("admin123", 10);
+      await storage.createUser({
+        name: "Super Admin",
+        email: "admin@university.edu",
+        passwordHash,
+        role: "ADMIN"
+      });
+      console.log("Seeded Admin user");
+    }
+
+    const faculty = await storage.getUserByEmail("faculty@university.edu");
+    if (!faculty) {
+      const passwordHash = await bcrypt.hash("faculty123", 10);
+      await storage.createUser({
+        name: "Dr. Jane Doe",
+        email: "faculty@university.edu",
+        passwordHash,
+        role: "FACULTY"
+      });
+      console.log("Seeded Faculty user");
+    }
+
+    const programs = await storage.getPrograms();
+    if (programs.length === 0) {
+      const prog = await storage.createProgram({ name: "Computer Science" });
+      
+      const sem = await storage.createSemester({
+        programId: prog.id,
+        name: "Fall 2026",
+        isActive: true
+      });
+
+      await storage.createCourse({
+        programId: prog.id,
+        semesterId: sem.id,
+        courseCode: "CS101",
+        courseName: "Intro to Programming",
+        type: "THEORY",
+        syllabusText: "Basic programming concepts"
+      });
+
+      await storage.createCourse({
+        programId: prog.id,
+        semesterId: sem.id,
+        courseCode: "CS101L",
+        courseName: "Intro to Programming Lab",
+        type: "LAB",
+        syllabusText: "Hands-on programming"
+      });
+
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
+      await storage.createDeadline({
+        semesterId: sem.id,
+        deadlineTimestamp: tomorrow,
+        isLocked: false
+      });
+      console.log("Seeded Programs, Semesters, Courses, and Deadlines");
+    }
+  } catch (error) {
+    console.error("Failed to seed database", error);
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Seed database on startup
+  seedDatabase();
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.use(cookieParser());
+
+  // Middleware to authenticate JWT
+  const authenticateToken = async (req: any, res: any, next: any) => {
+    const token = req.cookies.token;
+    if (!token) return res.status(401).json({ message: "Unauthorized" });
+
+    jwt.verify(token, JWT_SECRET, async (err: any, user: any) => {
+      if (err) return res.status(401).json({ message: "Session expired or invalid" });
+      const fullUser = await storage.getUser(user.id);
+      if (!fullUser) return res.status(401).json({ message: "User not found" });
+      req.user = fullUser;
+      next();
+    });
+  };
+
+  const requireAdmin = (req: any, res: any, next: any) => {
+    if (req.user?.role !== 'ADMIN') {
+      return res.status(403).json({ message: "Forbidden: Admins only" });
+    }
+    next();
+  };
+
+  app.post(api.auth.login.path, async (req, res) => {
+    try {
+      const { email, password } = api.auth.login.input.parse(req.body);
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+
+      const validPassword = await bcrypt.compare(password, user.passwordHash);
+      if (!validPassword) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+
+      const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '15m' });
+      res.cookie('token', token, { httpOnly: true, maxAge: 15 * 60 * 1000 });
+      
+      res.json({ message: "Logged in successfully", user });
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.post(api.auth.logout.path, (req, res) => {
+    res.clearCookie('token');
+    res.json({ message: "Logged out" });
+  });
+
+  app.get(api.auth.me.path, authenticateToken, (req: any, res) => {
+    res.json(req.user);
+  });
+
+  // Programs
+  app.get(api.programs.list.path, authenticateToken, async (req, res) => {
+    const programs = await storage.getPrograms();
+    res.json(programs);
+  });
+
+  app.post(api.programs.create.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const input = api.programs.create.input.parse(req.body);
+      const program = await storage.createProgram(input);
+      res.status(201).json(program);
+    } catch (err) {
+      res.status(400).json({ message: "Validation error" });
+    }
+  });
+
+  // Semesters
+  app.get(api.semesters.list.path, authenticateToken, async (req, res) => {
+    const semesters = await storage.getSemesters();
+    res.json(semesters);
+  });
+
+  app.post(api.semesters.create.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const input = api.semesters.create.input.parse(req.body);
+      const semester = await storage.createSemester(input);
+      res.status(201).json(semester);
+    } catch (err) {
+      res.status(400).json({ message: "Validation error" });
+    }
+  });
+
+  app.patch(api.semesters.setActive.path, authenticateToken, requireAdmin, async (req, res) => {
+    const semester = await storage.setActiveSemester(Number(req.params.id));
+    res.json(semester);
+  });
+
+  // Courses
+  app.get(api.courses.list.path, authenticateToken, async (req, res) => {
+    const courses = await storage.getCourses();
+    res.json(courses);
+  });
+
+  app.post(api.courses.create.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const input = api.courses.create.input.parse(req.body);
+      const course = await storage.createCourse(input);
+      res.status(201).json(course);
+    } catch (err) {
+      res.status(400).json({ message: "Validation error" });
+    }
+  });
+
+  // Preferences
+  app.get(api.preferences.list.path, authenticateToken, async (req: any, res) => {
+    let preferences = await storage.getPreferences();
+    if (req.user.role === 'FACULTY') {
+      preferences = preferences.filter(p => p.facultyId === req.user.id);
+    }
+    res.json(preferences);
+  });
+
+  app.post(api.preferences.create.path, authenticateToken, async (req: any, res) => {
+    try {
+      const input = api.preferences.create.input.parse(req.body);
+      
+      // Check deadline
+      const deadlines = await storage.getDeadlines();
+      const activeDeadline = deadlines.find(d => d.semesterId === input.semesterId);
+      
+      if (activeDeadline && new Date() > new Date(activeDeadline.deadlineTimestamp) || activeDeadline?.isLocked) {
+        return res.status(400).json({ message: "Deadline has passed or submissions are locked" });
+      }
+
+      input.facultyId = req.user.id; // Override to logged in user
+
+      const preference = await storage.createPreference(input);
+      res.status(201).json(preference);
+    } catch (err) {
+      res.status(400).json({ message: "Validation error" });
+    }
+  });
+
+  // Deadlines
+  app.get(api.deadlines.list.path, authenticateToken, async (req, res) => {
+    const deadlines = await storage.getDeadlines();
+    res.json(deadlines);
+  });
+
+  app.post(api.deadlines.create.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const input = {
+        ...api.deadlines.create.input.parse(req.body),
+        deadlineTimestamp: new Date(req.body.deadlineTimestamp)
+      };
+      const deadline = await storage.createDeadline(input);
+      res.status(201).json(deadline);
+    } catch (err) {
+      res.status(400).json({ message: "Validation error" });
+    }
+  });
+
+  // Admin Dashboard Stats
+  app.get(api.dashboard.adminStats.path, authenticateToken, requireAdmin, async (req, res) => {
+    const faculty = await storage.getFacultyUsers();
+    const prefs = await storage.getPreferences();
+    
+    // Calculate simple stats
+    res.json({
+      totalFaculty: faculty.length,
+      totalSubmissions: prefs.length,
+      pendingSubmissions: Math.max(0, faculty.length - prefs.length),
+      courseDemand: [], // We can mock these for now
+      submissionTrends: []
+    });
+  });
 
   return httpServer;
 }

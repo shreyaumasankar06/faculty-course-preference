@@ -1,0 +1,173 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api, buildUrl } from "@shared/routes";
+import type { 
+  Program, Semester, Course, Preference, Deadline, 
+  InsertProgram, InsertSemester, InsertCourse, InsertPreference, InsertDeadline 
+} from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
+
+async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
+  const res = await fetch(path, { ...options, credentials: "include" });
+  if (!res.ok) {
+    let message = "An error occurred";
+    try {
+      const error = await res.json();
+      message = error.message || message;
+    } catch {
+      // ignore parse error
+    }
+    throw new Error(message);
+  }
+  return res.json();
+}
+
+// Queries
+export function usePrograms() {
+  return useQuery({
+    queryKey: [api.programs.list.path],
+    queryFn: () => fetchApi<Program[]>(api.programs.list.path),
+  });
+}
+
+export function useSemesters() {
+  return useQuery({
+    queryKey: [api.semesters.list.path],
+    queryFn: () => fetchApi<Semester[]>(api.semesters.list.path),
+  });
+}
+
+export function useCourses() {
+  return useQuery({
+    queryKey: [api.courses.list.path],
+    queryFn: () => fetchApi<Course[]>(api.courses.list.path),
+  });
+}
+
+export function usePreferences() {
+  return useQuery({
+    queryKey: [api.preferences.list.path],
+    queryFn: () => fetchApi<Preference[]>(api.preferences.list.path),
+  });
+}
+
+export function useDeadlines() {
+  return useQuery({
+    queryKey: [api.deadlines.list.path],
+    queryFn: () => fetchApi<Deadline[]>(api.deadlines.list.path),
+  });
+}
+
+export function useAdminStats() {
+  return useQuery({
+    queryKey: [api.dashboard.adminStats.path],
+    queryFn: () => fetchApi<any>(api.dashboard.adminStats.path),
+  });
+}
+
+// Mutations
+export function useCreateProgram() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: InsertProgram) => 
+      fetchApi<Program>(api.programs.create.path, {
+        method: api.programs.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.programs.list.path] });
+      toast({ title: "Program created successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useCreateSemester() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: InsertSemester) => 
+      fetchApi<Semester>(api.semesters.create.path, {
+        method: api.semesters.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.semesters.list.path] });
+      toast({ title: "Semester created successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useSetActiveSemester() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (id: number) => 
+      fetchApi<Semester>(buildUrl(api.semesters.setActive.path, { id }), {
+        method: api.semesters.setActive.method,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.semesters.list.path] });
+      toast({ title: "Active semester updated" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useCreateCourse() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: InsertCourse) => 
+      fetchApi<Course>(api.courses.create.path, {
+        method: api.courses.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.courses.list.path] });
+      toast({ title: "Course created successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useSubmitPreferences() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: InsertPreference) => 
+      fetchApi<Preference>(api.preferences.create.path, {
+        method: api.preferences.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.preferences.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.dashboard.adminStats.path] });
+      toast({ title: "Preferences submitted successfully!" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useCreateDeadline() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: InsertDeadline) => 
+      fetchApi<Deadline>(api.deadlines.create.path, {
+        method: api.deadlines.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.deadlines.list.path] });
+      toast({ title: "Deadline created successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}

@@ -1,18 +1,102 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull(), // ADMIN, FACULTY
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const programs = pgTable("programs", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export const semesters = pgTable("semesters", {
+  id: serial("id").primaryKey(),
+  programId: integer("program_id").notNull(), // references programs.id
+  name: text("name").notNull(),
+  isActive: boolean("is_active").default(false),
+});
+
+export const courses = pgTable("courses", {
+  id: serial("id").primaryKey(),
+  programId: integer("program_id").notNull(), // references programs.id
+  semesterId: integer("semester_id").notNull(), // references semesters.id
+  courseCode: text("course_code").notNull(),
+  courseName: text("course_name").notNull(),
+  type: text("type").notNull(), // THEORY, LAB
+  syllabusText: text("syllabus_text"),
+});
+
+export const previousAllocations = pgTable("previous_allocations", {
+  id: serial("id").primaryKey(),
+  facultyId: integer("faculty_id").notNull(), // references users.id
+  courseId: integer("course_id").notNull(), // references courses.id
+  semesterLabel: text("semester_label").notNull(),
+});
+
+export const preferences = pgTable("preferences", {
+  id: serial("id").primaryKey(),
+  facultyId: integer("faculty_id").notNull(), // references users.id
+  semesterId: integer("semester_id").notNull(), // references semesters.id
+  theoryCourseIds: integer("theory_course_ids").array().notNull(),
+  labCourseIds: integer("lab_course_ids").array().notNull(),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const deadlines = pgTable("deadlines", {
+  id: serial("id").primaryKey(),
+  semesterId: integer("semester_id").notNull(), // references semesters.id
+  deadlineTimestamp: timestamp("deadline_timestamp").notNull(),
+  isLocked: boolean("is_locked").default(false),
+});
+
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  roleTarget: text("role_target").notNull(), // ADMIN, FACULTY, ALL
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(), // references users.id
+  action: text("action").notNull(),
+  timestamp: timestamp("timestamp").defaultNow(),
+});
+
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
+export const insertProgramSchema = createInsertSchema(programs).omit({ id: true });
+export const insertSemesterSchema = createInsertSchema(semesters).omit({ id: true });
+export const insertCourseSchema = createInsertSchema(courses).omit({ id: true });
+export const insertPreviousAllocationSchema = createInsertSchema(previousAllocations).omit({ id: true });
+export const insertPreferenceSchema = createInsertSchema(preferences).omit({ id: true, submittedAt: true, updatedAt: true });
+export const insertDeadlineSchema = createInsertSchema(deadlines).omit({ id: true });
+export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, timestamp: true });
+
 export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Program = typeof programs.$inferSelect;
+export type InsertProgram = z.infer<typeof insertProgramSchema>;
+export type Semester = typeof semesters.$inferSelect;
+export type InsertSemester = z.infer<typeof insertSemesterSchema>;
+export type Course = typeof courses.$inferSelect;
+export type InsertCourse = z.infer<typeof insertCourseSchema>;
+export type PreviousAllocation = typeof previousAllocations.$inferSelect;
+export type InsertPreviousAllocation = z.infer<typeof insertPreviousAllocationSchema>;
+export type Preference = typeof preferences.$inferSelect;
+export type InsertPreference = z.infer<typeof insertPreferenceSchema>;
+export type Deadline = typeof deadlines.$inferSelect;
+export type InsertDeadline = z.infer<typeof insertDeadlineSchema>;
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
