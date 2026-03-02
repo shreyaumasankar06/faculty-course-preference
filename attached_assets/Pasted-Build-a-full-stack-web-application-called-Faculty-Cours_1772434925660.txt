@@ -1,0 +1,651 @@
+Build a full-stack web application called:
+
+“Faculty – Course Preference Management Portal”
+
+It is a role-based academic web system for managing faculty course preferences, deadlines, notifications, and administrative analytics.
+
+🏗️ Tech Stack
+
+Frontend:
+
+React (Vite)
+
+Tailwind CSS
+
+ShadCN UI
+
+Axios
+
+React Router
+
+Recharts (for analytics)
+
+Backend:
+
+Node.js
+
+Express.js
+
+PostgreSQL
+
+JWT Authentication
+
+Role-Based Access Control (RBAC)
+
+Other:
+
+Nodemailer (for email notifications)
+
+bcrypt (password hashing)
+
+🔐 AUTHENTICATION SYSTEM
+Roles:
+
+ADMIN
+
+FACULTY
+
+Requirements:
+
+JWT-based login
+
+Password hashing using bcrypt
+
+15-minute auto session timeout
+
+Middleware for RBAC
+
+Faculty can only access their own data
+
+Admin can access everything
+
+📊 DATABASE DESIGN (PostgreSQL)
+
+Create relational tables:
+
+users
+
+id (PK)
+
+name
+
+email (unique)
+
+password_hash
+
+role (ADMIN/FACULTY)
+
+created_at
+
+programs
+
+id (PK)
+
+name
+
+semesters
+
+id (PK)
+
+program_id (FK)
+
+name
+
+is_active
+
+courses
+
+id (PK)
+
+program_id (FK)
+
+semester_id (FK)
+
+course_code
+
+course_name
+
+type (THEORY/LAB)
+
+syllabus_text
+
+previous_allocations
+
+id (PK)
+
+faculty_id (FK users)
+
+course_id (FK courses)
+
+semester_label
+
+preferences
+
+id (PK)
+
+faculty_id (FK users, unique per semester)
+
+semester_id (FK)
+
+theory_course_ids (JSON)
+
+lab_course_ids (JSON)
+
+submitted_at
+
+updated_at
+
+deadlines
+
+id (PK)
+
+semester_id (FK)
+
+deadline_timestamp
+
+is_locked
+
+notifications
+
+id (PK)
+
+title
+
+message
+
+role_target
+
+created_at
+
+audit_logs
+
+id
+
+user_id
+
+action
+
+timestamp
+
+Enforce:
+
+One submission per faculty per semester (UNIQUE constraint)
+
+Foreign key integrity
+
+Cascade rules where appropriate
+
+🎨 FRONTEND PAGES
+1️⃣ Public Pages
+
+Login Page
+
+Email
+
+Password
+
+Error handling
+
+Clean institutional UI
+
+2️⃣ ADMIN MODULE
+Admin Dashboard
+
+Display:
+
+Total faculty
+
+Total submissions
+
+Pending submissions
+
+Deadline status
+
+Submission progress bar
+
+Analytics charts (course demand statistics)
+
+Subject Scheme Management
+
+Upload subject scheme (CSV)
+
+Create/edit programs
+
+Create/edit semesters
+
+Add/edit/delete courses
+
+Assign courses to semesters
+
+Previous Allocation Management
+
+Add previous allocations
+
+View by semester
+
+Filter by faculty/course
+
+Deadline Management
+
+Set submission deadline
+
+Lock submissions
+
+Show countdown timer
+
+Reports Page
+
+Export CSV report
+
+Submission analytics
+
+Course demand statistics
+
+Notification Management
+
+Send manual notification
+
+Trigger automated reminder emails
+
+3️⃣ FACULTY MODULE
+Faculty Dashboard
+
+Show:
+
+Current semester
+
+Submission status
+
+Deadline countdown
+
+Reminder alerts
+
+View Courses Page
+
+Filter by program/semester
+
+View syllabus
+
+View previous faculty allocations
+
+Read-only mode
+
+Submit Preferences Page
+
+Select theory courses
+
+Select lab courses
+
+Validation rules:
+
+Required minimum selections
+
+No duplicates
+
+Confirm before submit
+
+Show success confirmation
+
+Modify Preferences
+
+Editable only before deadline
+
+Disable form after deadline
+
+Show lock message
+
+🔒 DEADLINE LOGIC
+
+Backend checks deadline before saving
+
+After deadline:
+
+Disable submission endpoint
+
+Lock UI
+
+Send closure notification
+
+📧 NOTIFICATIONS
+
+Automated:
+
+Reminder before deadline
+
+Lock notification after deadline
+
+Submission confirmation
+
+Manual:
+
+Admin can send broadcast message
+
+⚡ PERFORMANCE REQUIREMENTS
+
+Login < 3 seconds
+
+Preference submission < 2 seconds
+
+Support 300 concurrent users
+
+Dashboard < 5 seconds
+
+🎯 UI DESIGN GUIDELINES
+
+Clean institutional theme (blue/white)
+
+Fully responsive
+
+Accessible labels
+
+Clear validation messages
+
+Minimal steps (faculty should submit within 5 minutes)
+
+📈 ANALYTICS
+
+Use Recharts to show:
+
+Most preferred theory courses
+
+Most preferred lab courses
+
+Submission completion percentage
+
+Faculty participation rate
+
+🔄 FUTURE READY
+
+Modular architecture
+
+Easily add workload rules
+
+Support up to 1000+ users
+
+Prepare for internationalization
+
+Generate:
+
+Complete folder structure
+
+Backend API routes
+
+Frontend pages
+
+Database schema SQL
+
+README setup instructions
+
+🟣 PROMPT FOR LOVABLE
+
+(UI-Focused – Clean Structured Prompt)
+
+💜 LOVABLE PROMPT
+
+Create a modern, responsive web application UI for:
+
+Faculty – Course Preference Management Portal
+
+It is a role-based academic management system with two user types:
+
+Admin
+
+Faculty
+
+Design should be:
+
+Clean
+
+Institutional
+
+Blue/white theme
+
+Minimal
+
+Professional
+
+Accessible
+
+Fully responsive (desktop + tablet + mobile)
+
+🔐 LOGIN PAGE
+
+Centered login card
+
+Logo placeholder
+
+Email input
+
+Password input
+
+Login button
+
+Error message area
+
+“Forgot password” link
+
+👨‍💼 ADMIN INTERFACE
+Admin Dashboard
+
+Layout:
+
+Left sidebar navigation
+
+Top navbar with profile dropdown
+
+Dashboard Cards:
+
+Total Faculty
+
+Total Submissions
+
+Pending Submissions
+
+Deadline Status
+
+Add:
+
+Submission progress bar
+
+Pie chart for course demand
+
+Line chart for submission trends
+
+Countdown timer to deadline
+
+Subject Scheme Management Page
+
+Table view:
+
+Course code
+
+Course name
+
+Program
+
+Semester
+
+Type (Theory/Lab)
+
+Edit/Delete buttons
+
+Top section:
+
+Upload CSV button
+
+Add course button
+
+Semester & Program Management
+
+Create program
+
+Create semester
+
+Toggle active semester
+
+Assign courses to semester
+
+Previous Allocation Page
+
+Table view:
+
+Faculty
+
+Course
+
+Semester
+
+Filter dropdown
+
+Add allocation button
+
+Deadline Control Page
+
+Date-time picker
+
+Save button
+
+Lock toggle switch
+
+Countdown preview
+
+Notification Management
+
+Message editor
+
+Send button
+
+History list
+
+Reports Page
+
+Download CSV button
+
+Course preference analytics
+
+Submission summary charts
+
+👩‍🏫 FACULTY INTERFACE
+Faculty Dashboard
+
+Show:
+
+Active semester
+
+Submission status (Not Submitted / Submitted / Locked)
+
+Deadline countdown
+
+Reminder alert banner
+
+View Courses Page
+
+Filter options:
+
+Program
+
+Semester
+
+Theory/Lab
+
+Course card:
+
+Course code
+
+Course name
+
+View syllabus button
+
+View previous faculty button
+
+Submit Preferences Page
+
+Section 1: Theory Courses
+
+Multi-select cards
+
+Max selection indicator
+
+Section 2: Lab Courses
+
+Multi-select cards
+
+Validation:
+
+Prevent duplicate selections
+
+Show clear error messages
+
+Submit button:
+
+Confirmation modal
+
+Success toast notification
+
+If deadline passed:
+
+Disable all fields
+
+Show “Submission Closed” banner
+
+Modify Preferences
+
+Editable only before deadline
+
+Lock icon if deadline passed
+
+🎨 UI COMPONENT GUIDELINES
+
+Sidebar navigation
+
+Sticky header
+
+Card-based layout
+
+Soft shadows
+
+Rounded corners
+
+Clean typography
+
+Toast notifications
+
+Modal confirmations
+
+Loading spinners
+
+📱 RESPONSIVE BEHAVIOR
+
+Collapsible sidebar on mobile
+
+Cards stack vertically
+
+Charts resize automatically
+
+🔒 ACCESS CONTROL VISUALLY
+
+Admin sees:
+
+All management pages
+
+Faculty sees:
+
+Dashboard
+
+View Courses
+
+Submit Preferences
+
+Submission Status
+
+🧠 UX RULES
+
+Faculty should complete submission in under 5 minutes
+
+Clear step indicators
+
+Clear validation messages
+
+No clutter
+
+No more than 3 clicks to reach submission page
