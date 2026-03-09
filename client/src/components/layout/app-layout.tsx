@@ -1,24 +1,24 @@
 import { ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Link, useLocation } from "wouter";
-import { 
-  SidebarProvider, 
-  Sidebar, 
-  SidebarContent, 
-  SidebarGroup, 
-  SidebarGroupContent, 
-  SidebarMenu, 
-  SidebarMenuButton, 
+import {
+  SidebarProvider,
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarMenu,
+  SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
   SidebarFooter
 } from "@/components/ui/sidebar";
-import { 
-  LayoutDashboard, 
-  BookOpen, 
-  CalendarClock, 
-  CheckSquare, 
-  LogOut, 
+import {
+  LayoutDashboard,
+  BookOpen,
+  CalendarClock,
+  CheckSquare,
+  LogOut,
   User as UserIcon,
   Library
 } from "lucide-react";
@@ -54,15 +54,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <div className="flex h-screen w-full bg-background overflow-hidden">
         <Sidebar className="border-r border-sidebar-border shadow-sm">
           <SidebarHeader className="p-6">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 bg-primary rounded-lg flex items-center justify-center text-primary-foreground font-serif font-bold text-xl shadow-md">
-                U
+            <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
+              <img
+                src="/PSGCT-Coimbatore-Logo.png"
+                alt="PSG Logo"
+                className="h-12 w-auto object-contain"
+              />
+              <div className="flex flex-col">
+                <h2 className="font-serif font-bold text-[15px] leading-tight text-[#003366]">
+                  PSG College of
+                </h2>
+                <h2 className="font-serif font-bold text-[15px] leading-tight text-[#003366]">
+                  Technology
+                </h2>
               </div>
-              <div>
-                <h2 className="font-serif font-bold text-lg leading-tight text-sidebar-foreground">University</h2>
-                <p className="text-xs text-sidebar-foreground/70 font-medium tracking-wide">COURSE ALLOCATION</p>
-              </div>
-            </div>
+            </Link>
           </SidebarHeader>
           <SidebarContent className="px-3">
             <SidebarGroup>
@@ -70,8 +76,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <SidebarMenu className="gap-2">
                   {links.map((link) => (
                     <SidebarMenuItem key={link.url}>
-                      <SidebarMenuButton 
-                        asChild 
+                      <SidebarMenuButton
+                        asChild
                         isActive={location === link.url}
                         className="rounded-md font-medium text-[15px] h-11"
                       >
@@ -96,9 +102,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <p className="text-xs text-sidebar-foreground/70 truncate">{user.role}</p>
               </div>
             </div>
-            <Button 
-              variant="outline" 
-              className="w-full justify-start gap-2 bg-transparent border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" 
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2 bg-transparent border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               onClick={() => logout()}
             >
               <LogOut className="h-4 w-4" />
@@ -116,7 +122,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </div>
           </header>
-          
+
           <main className="flex-1 overflow-y-auto p-8">
             <div className="max-w-6xl mx-auto">
               {children}

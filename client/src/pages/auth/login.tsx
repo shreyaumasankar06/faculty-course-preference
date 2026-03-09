@@ -22,17 +22,31 @@ export default function Login() {
       <div className="hidden md:flex flex-1 relative bg-primary items-center justify-center p-12 overflow-hidden">
         <div className="absolute inset-0 z-0 opacity-20 mix-blend-overlay">
           {/* landing page hero scenic university library architecture */}
-          <img 
-            src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1920&h=1080&fit=crop" 
-            alt="University Library" 
+          <img
+            src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1920&h=1080&fit=crop"
+            alt="University Library"
             className="w-full h-full object-cover"
           />
         </div>
         <div className="absolute inset-0 bg-gradient-to-br from-primary/90 to-accent/90 z-10" />
-        
+
         <div className="relative z-20 max-w-lg text-primary-foreground">
-          <div className="h-16 w-16 bg-white rounded-2xl flex items-center justify-center mb-8 shadow-2xl">
-            <BookOpen className="h-8 w-8 text-primary" />
+          <div className="flex items-center gap-4 mb-10">
+            <div className="h-20 w-20 bg-white rounded-2xl flex items-center justify-center shadow-2xl p-2">
+              <img
+                src="/PSGCT-Coimbatore-Logo.png"
+                alt="PSG Logo"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div className="flex flex-col">
+              <h2 className="font-serif font-bold text-2xl leading-tight text-white">
+                PSG College of
+              </h2>
+              <h2 className="font-serif font-bold text-2xl leading-tight text-white">
+                Technology
+              </h2>
+            </div>
           </div>
           <h1 className="font-serif text-5xl font-bold mb-6 leading-tight">Faculty Course Preference System</h1>
           <p className="text-lg text-primary-foreground/80 font-medium leading-relaxed">
@@ -44,7 +58,7 @@ export default function Login() {
       {/* Login Form Section */}
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12 relative">
         <div className="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))] dark:bg-grid-slate-700/25 z-0" />
-        
+
         <Card className="w-full max-w-md relative z-10 border-none shadow-2xl bg-card/80 backdrop-blur-xl rounded-3xl overflow-hidden">
           <div className="h-2 w-full bg-gradient-to-r from-primary to-accent" />
           <CardHeader className="px-8 pt-10 pb-6">
@@ -83,9 +97,9 @@ export default function Login() {
                   <KeyRound className="absolute right-3 top-3 h-5 w-5 text-muted-foreground" />
                 </div>
               </div>
-              
-              <Button 
-                type="submit" 
+
+              <Button
+                type="submit"
                 className="w-full h-12 text-base font-semibold rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 mt-4 transition-all duration-200 hover:-translate-y-0.5"
                 disabled={isLoggingIn}
               >
@@ -95,14 +109,6 @@ export default function Login() {
                   "Sign In"
                 )}
               </Button>
-
-              <div className="mt-8 pt-6 border-t text-center space-y-2">
-                <p className="text-sm text-muted-foreground font-medium">Demo Accounts:</p>
-                <div className="flex justify-center gap-4 text-xs text-muted-foreground">
-                  <span className="bg-secondary px-3 py-1.5 rounded-md font-mono">admin@uni.edu / admin</span>
-                  <span className="bg-secondary px-3 py-1.5 rounded-md font-mono">faculty@uni.edu / faculty</span>
-                </div>
-              </div>
             </form>
           </CardContent>
         </Card>
