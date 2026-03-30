@@ -66,6 +66,21 @@ export const api = {
       responses: {
         201: z.custom<Program>(),
       }
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/programs/:id' as const,
+      input: insertProgramSchema.partial(),
+      responses: {
+        200: z.custom<Program>(),
+      }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/programs/:id' as const,
+      responses: {
+        204: z.undefined(),
+      }
     }
   },
   semesters: {
@@ -90,6 +105,21 @@ export const api = {
       responses: {
         200: z.custom<Semester>(),
       }
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/semesters/:id' as const,
+      input: insertSemesterSchema.partial(),
+      responses: {
+        200: z.custom<Semester>(),
+      }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/semesters/:id' as const,
+      responses: {
+        204: z.undefined(),
+      }
     }
   },
   courses: {
@@ -106,6 +136,21 @@ export const api = {
       input: insertCourseSchema,
       responses: {
         201: z.custom<Course>(),
+      }
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/courses/:id' as const,
+      input: insertCourseSchema.partial(),
+      responses: {
+        200: z.custom<Course>(),
+      }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/courses/:id' as const,
+      responses: {
+        204: z.undefined(),
       }
     }
   },

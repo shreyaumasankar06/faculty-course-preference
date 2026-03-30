@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { usePrograms, useSemesters, useCourses, useCreateProgram, useCreateSemester, useCreateCourse, useSetActiveSemester } from "@/hooks/use-api";
+import { usePrograms, useSemesters, useCourses, useCreateProgram, useCreateSemester, useCreateCourse, useSetActiveSemester, useUpdateCourse, useDeleteCourse, useUpdateSemester, useDeleteSemester, useUpdateProgram, useDeleteProgram } from "@/hooks/use-api";
+import type { Course, Semester, Program } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Upload, CheckCircle2, RefreshCw } from "lucide-react";
+import { Plus, Upload, CheckCircle2, RefreshCw, Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AdminScheme() {
@@ -22,6 +23,12 @@ export default function AdminScheme() {
   const createSemester = useCreateSemester();
   const createCourse = useCreateCourse();
   const setActiveSemester = useSetActiveSemester();
+  const updateCourse = useUpdateCourse();
+  const deleteCourse = useDeleteCourse();
+  const updateSemester = useUpdateSemester();
+  const deleteSemester = useDeleteSemester();
+  const updateProgram = useUpdateProgram();
+  const deleteProgram = useDeleteProgram();
 
   const [programName, setProgramName] = useState("");
   const [semesterName, setSemesterName] = useState("");
@@ -31,6 +38,112 @@ export default function AdminScheme() {
   const [courseName, setCourseName] = useState("");
   const [courseType, setCourseType] = useState("THEORY");
   const [courseSemId, setCourseSemId] = useState("");
+
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [editCourseCode, setEditCourseCode] = useState("");
+  const [editCourseName, setEditCourseName] = useState("");
+  const [editCourseType, setEditCourseType] = useState("THEORY");
+  const [editCourseSemId, setEditCourseSemId] = useState("");
+
+  const openEditDialog = (c: Course) => {
+    setEditingCourse(c);
+    setEditCourseCode(c.courseCode);
+    setEditCourseName(c.courseName);
+    setEditCourseType(c.type);
+    setEditCourseSemId(c.semesterId.toString());
+  };
+
+  const handleUpdateCourse = (e: React.FormEvent) => {
+    e.preventDefault();
+    if(!editingCourse || !editCourseSemId) return;
+    const sem = semesters.find(s => s.id === parseInt(editCourseSemId));
+    if(!sem) return;
+
+    updateCourse.mutate({ 
+      id: editingCourse.id,
+      data: {
+        courseCode: editCourseCode, 
+        courseName: editCourseName, 
+        type: editCourseType, 
+        semesterId: sem.id, 
+        programId: sem.programId
+      }
+    }, {
+      onSuccess: () => setEditingCourse(null)
+    });
+  };
+
+  const [deletingCourse, setDeletingCourse] = useState<Course | null>(null);
+  const handleDeleteCourse = () => {
+    if(!deletingCourse) return;
+    deleteCourse.mutate(deletingCourse.id, {
+      onSuccess: () => setDeletingCourse(null)
+    });
+  };
+
+  const [editingSemester, setEditingSemester] = useState<Semester | null>(null);
+  const [editSemesterName, setEditSemesterName] = useState("");
+  const [editSemesterProgramId, setEditSemesterProgramId] = useState("");
+  const [editSemesterIsActive, setEditSemesterIsActive] = useState("false");
+
+  const openEditSemesterDialog = (s: Semester) => {
+    setEditingSemester(s);
+    setEditSemesterName(s.name);
+    setEditSemesterProgramId(s.programId.toString());
+    setEditSemesterIsActive(s.isActive ? "true" : "false");
+  };
+
+  const handleUpdateSemester = (e: React.FormEvent) => {
+    e.preventDefault();
+    if(!editingSemester || !editSemesterProgramId) return;
+
+    updateSemester.mutate({ 
+      id: editingSemester.id,
+      data: {
+        name: editSemesterName, 
+        programId: parseInt(editSemesterProgramId),
+        isActive: editSemesterIsActive === "true"
+      }
+    }, {
+      onSuccess: () => setEditingSemester(null)
+    });
+  };
+
+  const [deletingSemester, setDeletingSemester] = useState<Semester | null>(null);
+  const handleDeleteSemester = () => {
+    if(!deletingSemester) return;
+    deleteSemester.mutate(deletingSemester.id, {
+      onSuccess: () => setDeletingSemester(null)
+    });
+  };
+
+  const [editingProgram, setEditingProgram] = useState<Program | null>(null);
+  const [editProgramName, setEditProgramName] = useState("");
+
+  const openEditProgramDialog = (p: Program) => {
+    setEditingProgram(p);
+    setEditProgramName(p.name);
+  };
+
+  const handleUpdateProgram = (e: React.FormEvent) => {
+    e.preventDefault();
+    if(!editingProgram) return;
+
+    updateProgram.mutate({ 
+      id: editingProgram.id,
+      data: { name: editProgramName }
+    }, {
+      onSuccess: () => setEditingProgram(null)
+    });
+  };
+
+  const [deletingProgram, setDeletingProgram] = useState<Program | null>(null);
+  const handleDeleteProgram = () => {
+    if(!deletingProgram) return;
+    deleteProgram.mutate(deletingProgram.id, {
+      onSuccess: () => setDeletingProgram(null)
+    });
+  };
 
   const handleRefresh = () => {
     // Refresh all scheme-related lists together.
@@ -159,11 +272,12 @@ export default function AdminScheme() {
                     <TableHead className="font-semibold text-foreground">Name</TableHead>
                     <TableHead className="font-semibold text-foreground">Type</TableHead>
                     <TableHead className="font-semibold text-foreground">Program & Semester</TableHead>
+                    <TableHead className="font-semibold text-foreground text-right pr-6">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {courses.length === 0 ? (
-                    <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground">No courses found. Create one to get started.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No courses found. Create one to get started.</TableCell></TableRow>
                   ) : courses.map(c => (
                     <TableRow key={c.id} className="hover:bg-muted/50 transition-colors">
                       <TableCell className="font-mono font-medium pl-6">{c.courseCode}</TableCell>
@@ -176,10 +290,78 @@ export default function AdminScheme() {
                       <TableCell className="text-muted-foreground">
                         {programs.find(p => p.id === c.programId)?.name} • {semesters.find(s => s.id === c.semesterId)?.name}
                       </TableCell>
+                      <TableCell className="text-right pr-6">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openEditDialog(c)} title="Edit Course">
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => setDeletingCourse(c)} title="Delete Course">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+
+              {/* EDIT COURSE DIALOG */}
+              <Dialog open={!!editingCourse} onOpenChange={(open) => !open && setEditingCourse(null)}>
+                <DialogContent className="sm:max-w-[425px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif">Edit Course</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleUpdateCourse} className="space-y-4 pt-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Course Code</Label>
+                        <Input required value={editCourseCode} onChange={e => setEditCourseCode(e.target.value)} placeholder="CS101" className="rounded-xl"/>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Type</Label>
+                        <Select value={editCourseType} onValueChange={setEditCourseType}>
+                          <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="THEORY">Theory</SelectItem>
+                            <SelectItem value="LAB">Lab</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Course Name</Label>
+                      <Input required value={editCourseName} onChange={e => setEditCourseName(e.target.value)} placeholder="Data Structures" className="rounded-xl"/>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Assign to Semester</Label>
+                      <Select value={editCourseSemId} onValueChange={setEditCourseSemId} required>
+                        <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select semester..." /></SelectTrigger>
+                        <SelectContent>
+                          {semesters.map(s => (
+                            <SelectItem key={s.id} value={s.id.toString()}>{programs.find(p=>p.id===s.programId)?.name} - {s.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button type="submit" className="w-full rounded-xl mt-4" disabled={updateCourse.isPending}>Update Course</Button>
+                  </form>
+                </DialogContent>
+              </Dialog>
+
+              {/* DELETE COURSE DIALOG */}
+              <Dialog open={!!deletingCourse} onOpenChange={(open) => !open && setDeletingCourse(null)}>
+                <DialogContent className="sm:max-w-[400px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif text-destructive">Delete Course</DialogTitle>
+                  </DialogHeader>
+                  <div className="py-2">
+                    <p>Are you sure you want to delete the course <strong>{deletingCourse?.courseCode} - {deletingCourse?.courseName}</strong>?</p>
+                    <p className="text-sm text-muted-foreground mt-2">This action cannot be undone.</p>
+                  </div>
+                  <div className="flex justify-end gap-3 mt-4 w-full">
+                    <Button type="button" variant="outline" onClick={() => setDeletingCourse(null)} className="rounded-xl flex-1">Cancel</Button>
+                    <Button type="button" variant="destructive" onClick={handleDeleteCourse} disabled={deleteCourse.isPending} className="rounded-xl flex-1">Confirm Delete</Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </TabsContent>
 
             {/* SEMESTERS TAB */}
@@ -239,16 +421,78 @@ export default function AdminScheme() {
                         )}
                       </TableCell>
                       <TableCell className="text-right pr-6">
-                        {!s.isActive && (
-                          <Button size="sm" variant="outline" className="rounded-lg h-8 text-xs font-semibold" onClick={() => setActiveSemester.mutate(s.id)} disabled={setActiveSemester.isPending}>
-                            Set Active
+                        <div className="flex items-center justify-end gap-2">
+                          {!s.isActive && (
+                            <Button size="sm" variant="outline" className="rounded-lg h-8 text-xs font-semibold mr-2" onClick={() => setActiveSemester.mutate(s.id)} disabled={setActiveSemester.isPending}>
+                              Set Active
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openEditSemesterDialog(s)} title="Edit Semester">
+                            <Pencil className="h-4 w-4" />
                           </Button>
-                        )}
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => setDeletingSemester(s)} title="Delete Semester">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+
+              {/* EDIT SEMESTER DIALOG */}
+              <Dialog open={!!editingSemester} onOpenChange={(open) => !open && setEditingSemester(null)}>
+                <DialogContent className="sm:max-w-[425px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif">Edit Semester</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleUpdateSemester} className="space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <Label>Program</Label>
+                      <Select value={editSemesterProgramId} onValueChange={setEditSemesterProgramId} required>
+                        <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select program..." /></SelectTrigger>
+                        <SelectContent>
+                          {programs.map(p => (
+                            <SelectItem key={p.id} value={p.id.toString()}>{p.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Semester Name / Term</Label>
+                      <Input required value={editSemesterName} onChange={e => setEditSemesterName(e.target.value)} placeholder="Fall 2024" className="rounded-xl"/>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Status</Label>
+                      <Select value={editSemesterIsActive} onValueChange={setEditSemesterIsActive}>
+                        <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="true">Active</SelectItem>
+                          <SelectItem value="false">Inactive</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button type="submit" className="w-full rounded-xl mt-4" disabled={updateSemester.isPending}>Update Semester</Button>
+                  </form>
+                </DialogContent>
+              </Dialog>
+
+              {/* DELETE SEMESTER DIALOG */}
+              <Dialog open={!!deletingSemester} onOpenChange={(open) => !open && setDeletingSemester(null)}>
+                <DialogContent className="sm:max-w-[400px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif text-destructive">Delete Semester</DialogTitle>
+                  </DialogHeader>
+                  <div className="py-2">
+                    <p>Are you sure you want to delete the semester <strong>{deletingSemester?.name}</strong>?</p>
+                    <p className="text-sm text-muted-foreground mt-2">This action cannot be undone and will permanently remove this semester.</p>
+                  </div>
+                  <div className="flex justify-end gap-3 mt-4 w-full">
+                    <Button type="button" variant="outline" onClick={() => setDeletingSemester(null)} className="rounded-xl flex-1">Cancel</Button>
+                    <Button type="button" variant="destructive" onClick={handleDeleteSemester} disabled={deleteSemester.isPending} className="rounded-xl flex-1">Confirm Delete</Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </TabsContent>
 
             {/* PROGRAMS TAB */}
@@ -278,25 +522,72 @@ export default function AdminScheme() {
                   <TableRow>
                     <TableHead className="font-semibold text-foreground pl-6">ID</TableHead>
                     <TableHead className="font-semibold text-foreground">Program Name</TableHead>
-                    <TableHead className="font-semibold text-foreground text-right pr-6">Semesters</TableHead>
+                    <TableHead className="font-semibold text-foreground">Semesters</TableHead>
+                    <TableHead className="font-semibold text-foreground text-right pr-6">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {programs.length === 0 ? (
-                    <TableRow><TableCell colSpan={3} className="text-center py-8 text-muted-foreground">No programs found.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground">No programs found.</TableCell></TableRow>
                   ) : programs.map(p => (
                     <TableRow key={p.id} className="hover:bg-muted/50 transition-colors">
                       <TableCell className="font-mono text-muted-foreground pl-6">PRG-{p.id}</TableCell>
                       <TableCell className="font-medium font-serif text-lg">{p.name}</TableCell>
-                      <TableCell className="text-right pr-6">
+                      <TableCell>
                         <Badge variant="secondary" className="rounded-md">
                           {semesters.filter(s => s.programId === p.id).length} configured
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-right pr-6">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openEditProgramDialog(p)} title="Edit Program">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => setDeletingProgram(p)} title="Delete Program">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+
+              {/* EDIT PROGRAM DIALOG */}
+              <Dialog open={!!editingProgram} onOpenChange={(open) => !open && setEditingProgram(null)}>
+                <DialogContent className="sm:max-w-[425px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif">Edit Program</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleUpdateProgram} className="space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <Label>Program Name</Label>
+                      <Input required value={editProgramName} onChange={e => setEditProgramName(e.target.value)} placeholder="B.Tech Computer Science" className="rounded-xl"/>
+                    </div>
+                    <Button type="submit" className="w-full rounded-xl mt-4" disabled={updateProgram.isPending}>Update Program</Button>
+                  </form>
+                </DialogContent>
+              </Dialog>
+
+              {/* DELETE PROGRAM DIALOG */}
+              <Dialog open={!!deletingProgram} onOpenChange={(open) => !open && setDeletingProgram(null)}>
+                <DialogContent className="sm:max-w-[400px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif text-destructive">Delete Program</DialogTitle>
+                  </DialogHeader>
+                  <div className="py-2">
+                    <p>Are you sure you want to delete the program <strong>{deletingProgram?.name}</strong>?</p>
+                    {semesters.filter(s => s.programId === deletingProgram?.id).length > 0 && (
+                      <p className="text-sm text-destructive font-semibold mt-2">Warning: This program has associated semesters. Deleting it will fail if they are not removed first.</p>
+                    )}
+                    <p className="text-sm text-muted-foreground mt-2">This action cannot be undone.</p>
+                  </div>
+                  <div className="flex justify-end gap-3 mt-4 w-full">
+                    <Button type="button" variant="outline" onClick={() => setDeletingProgram(null)} className="rounded-xl flex-1">Cancel</Button>
+                    <Button type="button" variant="destructive" onClick={handleDeleteProgram} disabled={deleteProgram.isPending} className="rounded-xl flex-1">Confirm Delete</Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </TabsContent>
           </CardContent>
         </Tabs>

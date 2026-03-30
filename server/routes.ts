@@ -158,6 +158,34 @@ export async function registerRoutes(
     }
   });
 
+  app.patch(api.programs.update.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = api.programs.update.input.parse(req.body);
+      const program = await storage.updateProgram(id, input);
+      res.json(program);
+    } catch (err: any) {
+      let msg = err.message || "Validation error";
+      if (err instanceof z.ZodError) {
+        msg = err.errors.map(e => e.message).join(", ");
+      }
+      res.status(400).json({ message: msg });
+    }
+  });
+
+  app.delete(api.programs.delete.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteProgram(id);
+      res.status(204).send();
+    } catch (err: any) {
+      if (err.message?.includes('foreign key constraint') || err.message?.includes('violates foreign key constraint')) {
+        return res.status(400).json({ message: "Cannot delete this program because it contains linked semesters or courses." });
+      }
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
   // Semesters
   app.get(api.semesters.list.path, authenticateToken, async (req, res) => {
     const semesters = await storage.getSemesters();
@@ -179,6 +207,34 @@ export async function registerRoutes(
     res.json(semester);
   });
 
+  app.patch(api.semesters.update.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = api.semesters.update.input.parse(req.body);
+      const semester = await storage.updateSemester(id, input);
+      res.json(semester);
+    } catch (err: any) {
+      let msg = err.message || "Validation error";
+      if (err instanceof z.ZodError) {
+        msg = err.errors.map(e => e.message).join(", ");
+      }
+      res.status(400).json({ message: msg });
+    }
+  });
+
+  app.delete(api.semesters.delete.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteSemester(id);
+      res.status(204).send();
+    } catch (err: any) {
+      if (err.message?.includes('foreign key constraint') || err.message?.includes('violates foreign key constraint')) {
+        return res.status(400).json({ message: "Cannot delete this semester because it contains linked courses or preferences." });
+      }
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
   // Courses
   app.get(api.courses.list.path, authenticateToken, async (req, res) => {
     const courses = await storage.getCourses();
@@ -192,6 +248,34 @@ export async function registerRoutes(
       res.status(201).json(course);
     } catch (err) {
       res.status(400).json({ message: "Validation error" });
+    }
+  });
+
+  app.patch(api.courses.update.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = api.courses.update.input.parse(req.body);
+      const course = await storage.updateCourse(id, input);
+      res.json(course);
+    } catch (err: any) {
+      let msg = err.message || "Validation error";
+      if (err instanceof z.ZodError) {
+        msg = err.errors.map(e => e.message).join(", ");
+      }
+      res.status(400).json({ message: msg });
+    }
+  });
+
+  app.delete(api.courses.delete.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCourse(id);
+      res.status(204).send();
+    } catch (err: any) {
+      if (err.message?.includes('foreign key constraint') || err.message?.includes('violates foreign key constraint')) {
+        return res.status(400).json({ message: "Cannot delete this course because it is already used in a teacher's preference or allocation." });
+      }
+      res.status(500).json({ message: err.message || "Internal server error" });
     }
   });
 
