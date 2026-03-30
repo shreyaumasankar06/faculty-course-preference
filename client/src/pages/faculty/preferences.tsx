@@ -5,17 +5,43 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AlertCircle, CheckCircle2, Lock } from "lucide-react";
+import { AlertCircle, CheckCircle2, Lock, RefreshCw } from "lucide-react";
 import { Countdown } from "@/components/ui/countdown";
+import { useToast } from "@/hooks/use-toast";
 
 export default function FacultyPreferences() {
   const { user } = useAuth();
-  const { data: courses = [] } = useCourses();
-  const { data: semesters = [] } = useSemesters();
-  const { data: programs = [] } = usePrograms();
-  const { data: deadlines = [] } = useDeadlines();
-  const { data: existingPrefs = [] } = usePreferences();
+  const { toast } = useToast();
+  const { data: courses = [], refetch: refetchCourses, isRefetching: isRefetchingCourses } = useCourses();
+  const { data: semesters = [], refetch: refetchSemesters, isRefetching: isRefetchingSemesters } = useSemesters();
+  const { data: programs = [], refetch: refetchPrograms, isRefetching: isRefetchingPrograms } = usePrograms();
+  const { data: deadlines = [], refetch: refetchDeadlines, isRefetching: isRefetchingDeadlines } = useDeadlines();
+  const { data: existingPrefs = [], refetch: refetchPrefs, isRefetching: isRefetchingPrefs } = usePreferences();
   const submitPrefs = useSubmitPreferences();
+
+  const isRefreshing = isRefetchingCourses || isRefetchingSemesters || isRefetchingPrograms || isRefetchingDeadlines || isRefetchingPrefs;
+
+  const handleRefresh = async () => {
+    try {
+      await Promise.all([
+        refetchCourses(),
+        refetchSemesters(),
+        refetchPrograms(),
+        refetchDeadlines(),
+        refetchPrefs()
+      ]);
+      toast({
+        title: "Courses updated",
+        description: "Successfully fetched the latest data.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Refresh failed",
+        description: "Could not fetch latest courses.",
+        variant: "destructive"
+      });
+    }
+  };
 
   const activeSemesters = semesters.filter(s => s.isActive);
   const [selectedSemId, setSelectedSemId] = useState<string>(activeSemesters[0]?.id.toString() || "");
@@ -70,18 +96,30 @@ export default function FacultyPreferences() {
           <h2 className="text-2xl font-serif font-bold text-foreground">Submit Preferences</h2>
           <p className="text-muted-foreground mt-1">Select the courses you wish to teach.</p>
         </div>
-        <Select value={selectedSemId} onValueChange={setSelectedSemId}>
-          <SelectTrigger className="w-[250px] h-11 rounded-xl bg-white border-border shadow-sm">
-            <SelectValue placeholder="Select Semester" />
-          </SelectTrigger>
-          <SelectContent>
-            {activeSemesters.map(s => (
-              <SelectItem key={s.id} value={s.id.toString()}>
-                {programs.find(p=>p.id===s.programId)?.name} - {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <Select value={selectedSemId} onValueChange={setSelectedSemId}>
+            <SelectTrigger className="w-[250px] h-11 rounded-xl bg-white border-border shadow-sm">
+              <SelectValue placeholder="Select Semester" />
+            </SelectTrigger>
+            <SelectContent>
+              {activeSemesters.map(s => (
+                <SelectItem key={s.id} value={s.id.toString()}>
+                  {programs.find(p=>p.id===s.programId)?.name} - {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button 
+            variant="outline" 
+            size="icon"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="h-11 w-11 rounded-xl bg-white shadow-sm hover:bg-secondary/50 transition-colors shrink-0"
+            title="Refresh Courses"
+          >
+            <RefreshCw className={`h-5 w-5 text-muted-foreground ${isRefreshing ? 'animate-spin' : ''}`} />
+          </Button>
+        </div>
       </div>
 
       {semDeadline && !isPastDeadline && !alreadySubmitted && (
