@@ -2,16 +2,41 @@ import { useAuth } from "@/hooks/use-auth";
 import { useSemesters, useDeadlines, usePreferences, usePrograms } from "@/hooks/use-api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Countdown } from "@/components/ui/countdown";
-import { CheckCircle2, AlertCircle, BookOpen, Clock } from "lucide-react";
+import { CheckCircle2, AlertCircle, BookOpen, Clock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
+import { useToast } from "@/hooks/use-toast";
 
 export default function FacultyDashboard() {
   const { user } = useAuth();
-  const { data: semesters = [] } = useSemesters();
-  const { data: deadlines = [] } = useDeadlines();
-  const { data: preferences = [] } = usePreferences();
-  const { data: programs = [] } = usePrograms();
+  const { toast } = useToast();
+  const { data: semesters = [], refetch: refetchSemesters, isRefetching: isRefetchingSemesters } = useSemesters();
+  const { data: deadlines = [], refetch: refetchDeadlines, isRefetching: isRefetchingDeadlines } = useDeadlines();
+  const { data: preferences = [], refetch: refetchPreferences, isRefetching: isRefetchingPreferences } = usePreferences();
+  const { data: programs = [], refetch: refetchPrograms, isRefetching: isRefetchingPrograms } = usePrograms();
+
+  const isRefreshing = isRefetchingSemesters || isRefetchingDeadlines || isRefetchingPreferences || isRefetchingPrograms;
+
+  const handleRefreshStatus = async () => {
+    try {
+      await Promise.all([
+        refetchSemesters(),
+        refetchDeadlines(),
+        refetchPreferences(),
+        refetchPrograms()
+      ]);
+      toast({
+        title: "Status updated",
+        description: "Successfully fetched the latest submission status.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Refresh failed",
+        description: "Could not fetch latest status.",
+        variant: "destructive"
+      });
+    }
+  };
 
   const activeSemesters = semesters.filter(s => s.isActive);
   // Get applicable deadlines for active semesters
@@ -72,8 +97,20 @@ export default function FacultyDashboard() {
         <Card className="border-none shadow-xl shadow-black/5 rounded-2xl bg-card overflow-hidden">
           <div className="h-2 w-full bg-accent" />
           <CardContent className="p-8 flex flex-col h-full">
-            <div className="h-12 w-12 bg-accent/10 rounded-xl flex items-center justify-center mb-6">
-              <Clock className="h-6 w-6 text-accent" />
+            <div className="flex justify-between items-start mb-6">
+              <div className="h-12 w-12 bg-accent/10 rounded-xl flex items-center justify-center">
+                <Clock className="h-6 w-6 text-accent" />
+              </div>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={handleRefreshStatus}
+                disabled={isRefreshing}
+                className="hover:bg-accent/10 hover:text-accent rounded-full transition-colors"
+                title="Refresh Status"
+              >
+                <RefreshCw className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              </Button>
             </div>
             <h3 className="text-xl font-serif font-bold mb-2">Submission Status</h3>
             <p className="text-muted-foreground mb-6 flex-1">Check if you have completed your requirements for the current cycle.</p>

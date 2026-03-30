@@ -4,12 +4,37 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, BookMarked } from "lucide-react";
+import { Search, BookMarked, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 export default function FacultyCourses() {
-  const { data: courses = [] } = useCourses();
-  const { data: programs = [] } = usePrograms();
-  const { data: semesters = [] } = useSemesters();
+  const { data: courses = [], refetch: refetchCourses, isRefetching: isRefetchingCourses } = useCourses();
+  const { data: programs = [], refetch: refetchPrograms, isRefetching: isRefetchingPrograms } = usePrograms();
+  const { data: semesters = [], refetch: refetchSemesters, isRefetching: isRefetchingSemesters } = useSemesters();
+  const { toast } = useToast();
+
+  const isRefreshing = isRefetchingCourses || isRefetchingPrograms || isRefetchingSemesters;
+
+  const handleRefresh = async () => {
+    try {
+      await Promise.all([
+        refetchCourses(),
+        refetchPrograms(),
+        refetchSemesters()
+      ]);
+      toast({
+        title: "Courses updated",
+        description: "Successfully fetched the latest course catalog.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Refresh failed",
+        description: "Could not fetch latest courses.",
+        variant: "destructive"
+      });
+    }
+  };
 
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("ALL");
@@ -63,6 +88,16 @@ export default function FacultyCourses() {
                 ))}
               </SelectContent>
             </Select>
+            <Button 
+              variant="outline" 
+              size="icon"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="h-11 w-11 rounded-xl bg-secondary/30 border-border/50 hover:bg-secondary/50 transition-colors shrink-0"
+              title="Refresh Courses"
+            >
+              <RefreshCw className={`h-5 w-5 text-muted-foreground ${isRefreshing ? 'animate-spin' : ''}`} />
+            </Button>
           </div>
         </CardContent>
       </Card>
