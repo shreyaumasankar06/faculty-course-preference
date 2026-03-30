@@ -9,14 +9,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Upload, CheckCircle2 } from "lucide-react";
+import { Plus, Upload, CheckCircle2, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AdminScheme() {
   const { toast } = useToast();
-  const { data: programs = [] } = usePrograms();
-  const { data: semesters = [] } = useSemesters();
-  const { data: courses = [] } = useCourses();
+  const { data: programs = [], refetch: refetchPrograms } = usePrograms();
+  const { data: semesters = [], refetch: refetchSemesters } = useSemesters();
+  const { data: courses = [], refetch: refetchCourses } = useCourses();
 
   const createProgram = useCreateProgram();
   const createSemester = useCreateSemester();
@@ -31,6 +31,11 @@ export default function AdminScheme() {
   const [courseName, setCourseName] = useState("");
   const [courseType, setCourseType] = useState("THEORY");
   const [courseSemId, setCourseSemId] = useState("");
+
+  const handleRefresh = () => {
+    // Refresh all scheme-related lists together.
+    void Promise.all([refetchPrograms(), refetchSemesters(), refetchCourses()]);
+  };
 
   const handleCreateProgram = (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,9 +73,23 @@ export default function AdminScheme() {
           <h2 className="text-2xl font-serif font-bold text-foreground">Subject Scheme</h2>
           <p className="text-muted-foreground mt-1">Manage academic structures and curriculum</p>
         </div>
-        <Button variant="outline" className="gap-2 bg-white" onClick={() => toast({title: "Mock Action", description: "CSV upload simulated"})}>
-          <Upload className="h-4 w-4" /> Import CSV
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="gap-2 bg-white"
+            onClick={() => toast({ title: "Mock Action", description: "CSV upload simulated" })}
+          >
+            <Upload className="h-4 w-4" /> Import CSV
+          </Button>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="p-2 rounded-xl border border-border bg-white hover:bg-muted transition"
+            aria-label="Refresh scheme data"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <Card className="border-none shadow-xl shadow-black/5 rounded-2xl overflow-hidden bg-card">

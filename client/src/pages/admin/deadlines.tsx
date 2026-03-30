@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CalendarClock, Plus } from "lucide-react";
+import { CalendarClock, Plus, RefreshCw } from "lucide-react";
 import { format } from "date-fns";
 
 export default function AdminDeadlines() {
-  const { data: deadlines = [] } = useDeadlines();
-  const { data: semesters = [] } = useSemesters();
-  const { data: programs = [] } = usePrograms();
+  const { data: deadlines = [], refetch: refetchDeadlines } = useDeadlines();
+  const { data: semesters = [], refetch: refetchSemesters } = useSemesters();
+  const { data: programs = [], refetch: refetchPrograms } = usePrograms();
   const createDeadline = useCreateDeadline();
 
   const [semesterId, setSemesterId] = useState("");
@@ -19,6 +19,11 @@ export default function AdminDeadlines() {
   const [time, setTime] = useState("23:59");
 
   const activeSemesters = semesters.filter(s => s.isActive);
+
+  const handleRefresh = () => {
+    // Refresh all dependent data so names/labels stay consistent.
+    void Promise.all([refetchDeadlines(), refetchSemesters(), refetchPrograms()]);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,10 +90,18 @@ export default function AdminDeadlines() {
         </Card>
 
         <Card className="md:col-span-2 border-none shadow-xl shadow-black/5 rounded-2xl bg-card">
-          <CardHeader className="bg-secondary/30 border-b border-border/50 pb-4">
+          <CardHeader className="bg-secondary/30 border-b border-border/50 pb-4 flex flex-row items-center justify-between gap-4 space-y-0">
             <CardTitle className="font-serif flex items-center gap-2">
               <CalendarClock className="h-5 w-5 text-primary" /> Configured Deadlines
             </CardTitle>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="p-2 rounded-full hover:bg-muted transition"
+              aria-label="Refresh deadlines"
+            >
+              <RefreshCw className="h-5 w-5" />
+            </button>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y border-border/50">
