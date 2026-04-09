@@ -1,11 +1,14 @@
 import type { Express } from "express";
 import type { Server } from "http";
+import { db, pool } from "./db";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
+import { preferences, courses } from "@shared/schema";
+import { sql } from "drizzle-orm";
 
 const JWT_SECRET = process.env.SESSION_SECRET || "your-secret-key";
 
@@ -248,14 +251,62 @@ export async function registerRoutes(
   app.get(api.dashboard.adminStats.path, authenticateToken, requireAdmin, async (req, res) => {
     const faculty = await storage.getFacultyUsers();
     const prefs = await storage.getPreferences();
+
+    // Faculty submission trends:
+    // Y-axis = number of distinct faculty who submitted preferences on that day.
+    // This is used by the admin dashboard "Submission Trends" line chart.
+    const dayExpr = sql`date_trunc('day', ${preferences.submittedAt})`;
+    const submissionTrends = await db
+      .select({
+        date: sql<string>`to_char(${dayExpr}, 'YYYY-MM-DD')`.as("date"),
+        submissions: sql<number>`count(distinct ${preferences.facultyId})::int`.as("submissions"),
+      })
+      .from(preferences)
+      .where(sql`${preferences.submittedAt} >= now() - interval '30 days'`)
+      .groupBy(dayExpr)
+      .orderBy(dayExpr);
+
+    // Ensure numbers for the chart (pg can return numeric types as strings).
+    const normalizedSubmissionTrends = submissionTrends.map((t) => ({
+      date: t.date,
+      submissions: Math.max(0, Math.trunc(Number(t.submissions))),
+    }));
     
+    // Course demand:
+    // Count how many distinct faculty chose each course across all preference submissions.
+    // (Unnest both theory_course_ids and lab_course_ids)
+    const courseDemandRes = await pool.query(
+      `
+      WITH all_courses AS (
+        SELECT faculty_id, unnest(theory_course_ids) AS course_id
+        FROM preferences
+        UNION ALL
+        SELECT faculty_id, unnest(lab_course_ids) AS course_id
+        FROM preferences
+      )
+      SELECT
+        c.course_code AS "courseCode",
+        count(DISTINCT ac.faculty_id)::int AS "demand"
+      FROM all_courses ac
+      JOIN courses c ON c.id = ac.course_id
+      GROUP BY c.course_code
+      ORDER BY demand DESC
+      LIMIT 10
+      `
+    );
+
+    const courseDemand = courseDemandRes.rows.map((r: any) => ({
+      courseCode: String(r.courseCode),
+      demand: Math.max(0, Math.trunc(Number(r.demand))),
+    }));
+
     // Calculate simple stats
     res.json({
       totalFaculty: faculty.length,
       totalSubmissions: prefs.length,
       pendingSubmissions: Math.max(0, faculty.length - prefs.length),
-      courseDemand: [], // We can mock these for now
-      submissionTrends: []
+      courseDemand,
+      submissionTrends: normalizedSubmissionTrends
     });
   });
 

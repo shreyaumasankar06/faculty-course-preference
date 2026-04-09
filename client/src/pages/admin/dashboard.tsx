@@ -1,4 +1,5 @@
-import { useAdminStats } from "@/hooks/use-api";
+import { useMemo } from "react";
+import { useAdminStats, useCourses, usePreferences } from "@/hooks/use-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, FileCheck, Clock, TrendingUp, PieChart as PieChartIcon, RefreshCw } from "lucide-react";
 import { PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -6,8 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AdminDashboard() {
   const { data: stats, isLoading, refetch } = useAdminStats();
+  const { data: preferences = [], isLoading: isLoadingPrefs, refetch: refetchPreferences } = usePreferences();
+  const { data: courses = [], isLoading: isLoadingCourses, refetch: refetchCourses } = useCourses();
 
-  if (isLoading || !stats) {
+  if (isLoading || isLoadingPrefs || isLoadingCourses || !stats) {
     return (
       <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -23,13 +26,52 @@ export default function AdminDashboard() {
     );
   }
 
+  // Use a blue-only palette for the "Top Course Demand" pie chart.
   const COLORS = [
-    "hsl(var(--chart-1))",
     "hsl(var(--chart-2))",
+    "hsl(var(--chart-1))",
     "hsl(var(--chart-3))",
-    "hsl(var(--chart-4))",
-    "hsl(var(--chart-5))"
+    "hsl(var(--chart-2))",
+    "hsl(var(--chart-1))",
+    "hsl(var(--chart-3))",
   ];
+
+  const courseDemand = useMemo(() => {
+    // demand = number of distinct faculty who selected the course across all preferences.
+    const courseIdToCode = new Map<number, string>(
+      (courses as any[]).map((c) => [c.id, String(c.courseCode)] as const)
+    );
+
+    const facultyByCourseId = new Map<number, Set<number>>();
+
+    for (const pref of preferences as any[]) {
+      const facultyId: number = pref.facultyId;
+      const theoryIds: number[] = pref.theoryCourseIds || [];
+      const labIds: number[] = pref.labCourseIds || [];
+
+      for (const courseId of [...theoryIds, ...labIds]) {
+        if (!courseIdToCode.has(courseId)) continue;
+        if (!facultyByCourseId.has(courseId)) facultyByCourseId.set(courseId, new Set());
+        facultyByCourseId.get(courseId)!.add(facultyId);
+      }
+    }
+
+    return Array.from(facultyByCourseId.entries())
+      .map(([courseId, facultySet]) => ({
+        courseCode: courseIdToCode.get(courseId) || String(courseId),
+        demand: facultySet.size,
+      }))
+      .sort((a, b) => b.demand - a.demand);
+  }, [courses, preferences]);
+
+  const topCourseDemand = courseDemand.slice(0, 5);
+
+  // Force integer-only Y-axis ticks (Recharts may otherwise auto-pick fractional ticks
+  // when the data range is small, e.g. only values like 1).
+  const trendSubmissions = (stats.submissionTrends || []).map((t: any) => Number(t.submissions));
+  const maxTrendValue = Math.max(0, ...trendSubmissions);
+  const tickMax = Math.min(maxTrendValue, 10); // cap ticks for readability
+  const trendTicks = Array.from({ length: tickMax + 1 }, (_, i) => i);
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -111,7 +153,7 @@ export default function AdminDashboard() {
           <CardHeader className="pb-2 border-b border-border/50 px-6 py-5 flex flex-row items-center gap-3 space-y-0">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-muted-foreground" />
-              <CardTitle className="text-lg font-serif">Submission Trends</CardTitle>
+              <CardTitle className="text-lg font-serif">Submissions Trend</CardTitle>
             </div>
 
             {/* Refresh Button */}
@@ -129,7 +171,12 @@ export default function AdminDashboard() {
                 <LineChart data={stats.submissionTrends}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="date" />
-                  <YAxis />
+                  <YAxis
+                    dataKey="submissions"
+                    ticks={trendTicks}
+                    allowDecimals={false}
+                    label={{ value: "No. of Faculty", angle: -90, position: "insideLeft" }}
+                  />
                   <Tooltip />
                   <Line type="monotone" dataKey="submissions" stroke="hsl(var(--primary))" strokeWidth={3} />
                 </LineChart>
@@ -148,7 +195,7 @@ export default function AdminDashboard() {
 
             {/* Refresh Button */}
             <button
-              onClick={() => void refetch()}
+              onClick={() => void Promise.all([refetchPreferences(), refetchCourses()])}
               className="p-2 rounded-full hover:bg-muted transition"
             >
               <RefreshCw className="h-5 w-5" />
@@ -160,7 +207,7 @@ export default function AdminDashboard() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={stats.courseDemand.slice(0, 5)}
+                    data={topCourseDemand}
                     cx="50%"
                     cy="50%"
                     innerRadius={80}
@@ -169,7 +216,7 @@ export default function AdminDashboard() {
                     dataKey="demand"
                     nameKey="courseCode"
                   >
-                    {stats.courseDemand.map((entry: any, index: number) => (
+                    {topCourseDemand.map((entry: any, index: number) => (
                       <Cell key={index} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
