@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { usePrograms, useSemesters, useCourses, useCreateProgram, useCreateSemester, useCreateCourse, useSetActiveSemester, useUpdateCourse, useDeleteCourse, useUpdateSemester, useDeleteSemester, useUpdateProgram, useDeleteProgram } from "@/hooks/use-api";
+import { usePrograms, useSemesters, useCourses, useCreateProgram, useCreateSemester, useCreateCourse, useUpdateCourse, useDeleteCourse, useUpdateSemester, useDeleteSemester, useUpdateProgram, useDeleteProgram, useToggleSemesters } from "@/hooks/use-api";
 import type { Course, Semester, Program } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,26 +22,30 @@ export default function AdminScheme() {
   const createProgram = useCreateProgram();
   const createSemester = useCreateSemester();
   const createCourse = useCreateCourse();
-  const setActiveSemester = useSetActiveSemester();
   const updateCourse = useUpdateCourse();
   const deleteCourse = useDeleteCourse();
   const updateSemester = useUpdateSemester();
   const deleteSemester = useDeleteSemester();
   const updateProgram = useUpdateProgram();
   const deleteProgram = useDeleteProgram();
+  const toggleSemesters = useToggleSemesters();
 
   const [programName, setProgramName] = useState("");
   const [semesterName, setSemesterName] = useState("");
   const [selectedProgramId, setSelectedProgramId] = useState("");
+  const [newSemesterType, setNewSemesterType] = useState("0");
+  const [filterType, setFilterType] = useState<"odd" | "even" | null>(null);
   
   const [courseCode, setCourseCode] = useState("");
   const [courseName, setCourseName] = useState("");
+  const [courseCredits, setCourseCredits] = useState("3");
   const [courseType, setCourseType] = useState("THEORY");
   const [courseSemId, setCourseSemId] = useState("");
 
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [editCourseCode, setEditCourseCode] = useState("");
   const [editCourseName, setEditCourseName] = useState("");
+  const [editCourseCredits, setEditCourseCredits] = useState("3");
   const [editCourseType, setEditCourseType] = useState("THEORY");
   const [editCourseSemId, setEditCourseSemId] = useState("");
 
@@ -49,7 +53,8 @@ export default function AdminScheme() {
     setEditingCourse(c);
     setEditCourseCode(c.courseCode);
     setEditCourseName(c.courseName);
-    setEditCourseType(c.type);
+    setEditCourseCredits(c.credits.toString());
+    setEditCourseType(c.type || "THEORY");
     setEditCourseSemId(c.semesterId.toString());
   };
 
@@ -145,6 +150,11 @@ export default function AdminScheme() {
     });
   };
 
+  const handleToggle = async (type: "odd" | "even") => {
+    setFilterType(type);
+    toggleSemesters.mutate(type);
+  };
+
   const handleRefresh = () => {
     // Refresh all scheme-related lists together.
     void Promise.all([refetchPrograms(), refetchSemesters(), refetchCourses()]);
@@ -160,8 +170,13 @@ export default function AdminScheme() {
   const handleCreateSemester = (e: React.FormEvent) => {
     e.preventDefault();
     if(!selectedProgramId) return;
-    createSemester.mutate({ name: semesterName, programId: parseInt(selectedProgramId), isActive: false }, {
-      onSuccess: () => { setSemesterName(""); setSelectedProgramId(""); }
+    createSemester.mutate({ 
+      name: semesterName, 
+      programId: parseInt(selectedProgramId), 
+      isActive: false,
+      odd_or_even: parseInt(newSemesterType)
+    }, {
+      onSuccess: () => { setSemesterName(""); setSelectedProgramId(""); setNewSemesterType("0"); }
     });
   };
 
@@ -172,10 +187,10 @@ export default function AdminScheme() {
     if(!sem) return;
 
     createCourse.mutate({ 
-      courseCode, courseName, type: courseType, 
-      semesterId: sem.id, programId: sem.programId, syllabusText: "" 
+      courseCode, courseName, credits: parseInt(courseCredits), type: courseType, 
+      semesterId: sem.id, programId: sem.programId, syllabusPath: "" 
     }, {
-      onSuccess: () => { setCourseCode(""); setCourseName(""); setCourseSemId(""); }
+      onSuccess: () => { setCourseCode(""); setCourseName(""); setCourseCredits("3"); setCourseSemId(""); }
     });
   };
 
@@ -250,6 +265,10 @@ export default function AdminScheme() {
                         <Input required value={courseName} onChange={e => setCourseName(e.target.value)} placeholder="Data Structures" className="rounded-xl"/>
                       </div>
                       <div className="space-y-2">
+                        <Label>Credits</Label>
+                        <Input type="number" required value={courseCredits} onChange={e => setCourseCredits(e.target.value)} className="rounded-xl"/>
+                      </div>
+                      <div className="space-y-2">
                         <Label>Assign to Semester</Label>
                         <Select value={courseSemId} onValueChange={setCourseSemId} required>
                           <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select semester..." /></SelectTrigger>
@@ -270,6 +289,7 @@ export default function AdminScheme() {
                   <TableRow>
                     <TableHead className="font-semibold text-foreground pl-6">Code</TableHead>
                     <TableHead className="font-semibold text-foreground">Name</TableHead>
+                    <TableHead className="font-semibold text-foreground">Credits</TableHead>
                     <TableHead className="font-semibold text-foreground">Type</TableHead>
                     <TableHead className="font-semibold text-foreground">Program & Semester</TableHead>
                     <TableHead className="font-semibold text-foreground text-right pr-6">Actions</TableHead>
@@ -282,6 +302,7 @@ export default function AdminScheme() {
                     <TableRow key={c.id} className="hover:bg-muted/50 transition-colors">
                       <TableCell className="font-mono font-medium pl-6">{c.courseCode}</TableCell>
                       <TableCell className="font-medium">{c.courseName}</TableCell>
+                      <TableCell>{c.credits}</TableCell>
                       <TableCell>
                         <Badge variant={c.type === 'THEORY' ? 'default' : 'secondary'} className="rounded-md font-semibold tracking-wide">
                           {c.type}
@@ -331,6 +352,10 @@ export default function AdminScheme() {
                       <Input required value={editCourseName} onChange={e => setEditCourseName(e.target.value)} placeholder="Data Structures" className="rounded-xl"/>
                     </div>
                     <div className="space-y-2">
+                      <Label>Credits</Label>
+                      <Input type="number" required value={editCourseCredits} onChange={e => setEditCourseCredits(e.target.value)} className="rounded-xl"/>
+                    </div>
+                    <div className="space-y-2">
                       <Label>Assign to Semester</Label>
                       <Select value={editCourseSemId} onValueChange={setEditCourseSemId} required>
                         <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select semester..." /></SelectTrigger>
@@ -367,7 +392,41 @@ export default function AdminScheme() {
             {/* SEMESTERS TAB */}
             <TabsContent value="semesters" className="m-0 focus-visible:ring-0">
               <div className="p-6 flex justify-between items-center bg-white">
-                <h3 className="font-semibold text-lg">Academic Semesters</h3>
+                <div className="flex items-center gap-6">
+                  <h3 className="font-semibold text-lg">Academic Semesters</h3>
+                  <div className="flex bg-secondary/30 p-1 rounded-full border border-border">
+                    <button
+                      onClick={() => handleToggle("odd")}
+                      disabled={toggleSemesters.isPending}
+                      className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+                        filterType === "odd"
+                          ? "bg-blue-600 text-white shadow-md"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Odd Semester
+                    </button>
+                    <button
+                      onClick={() => handleToggle("even")}
+                      disabled={toggleSemesters.isPending}
+                      className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+                        filterType === "even"
+                          ? "bg-blue-600 text-white shadow-md"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Even Semester
+                    </button>
+                    {filterType && (
+                      <button
+                        onClick={() => setFilterType(null)}
+                        className="px-3 py-1.5 text-xs text-muted-foreground hover:text-destructive transition-colors ml-1"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <Dialog>
                   <DialogTrigger asChild>
                     <Button className="gap-2 rounded-xl"><Plus className="h-4 w-4" /> Add Semester</Button>
@@ -389,8 +448,14 @@ export default function AdminScheme() {
                         </Select>
                       </div>
                       <div className="space-y-2">
-                        <Label>Semester Name / Term</Label>
-                        <Input required value={semesterName} onChange={e => setSemesterName(e.target.value)} placeholder="Fall 2024" className="rounded-xl"/>
+                        <Label>Type</Label>
+                        <Select value={newSemesterType} onValueChange={setNewSemesterType}>
+                          <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="0">Odd Semester</SelectItem>
+                            <SelectItem value="1">Even Semester</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <Button type="submit" className="w-full rounded-xl mt-4" disabled={createSemester.isPending}>Create Semester</Button>
                     </form>
@@ -409,7 +474,14 @@ export default function AdminScheme() {
                 <TableBody>
                   {semesters.length === 0 ? (
                     <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground">No semesters found.</TableCell></TableRow>
-                  ) : semesters.map(s => (
+                  ) : semesters
+                      .filter(sem => {
+                        if (filterType === null) return true;
+                        if (filterType === "odd") return sem.odd_or_even === 0;
+                        if (filterType === "even") return sem.odd_or_even === 1;
+                        return true;
+                      })
+                      .map(s => (
                     <TableRow key={s.id} className="hover:bg-muted/50 transition-colors">
                       <TableCell className="font-medium pl-6">{s.name}</TableCell>
                       <TableCell className="text-muted-foreground">{programs.find(p => p.id === s.programId)?.name}</TableCell>
@@ -422,11 +494,6 @@ export default function AdminScheme() {
                       </TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-2">
-                          {!s.isActive && (
-                            <Button size="sm" variant="outline" className="rounded-lg h-8 text-xs font-semibold mr-2" onClick={() => setActiveSemester.mutate(s.id)} disabled={setActiveSemester.isPending}>
-                              Set Active
-                            </Button>
-                          )}
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openEditSemesterDialog(s)} title="Edit Semester">
                             <Pencil className="h-4 w-4" />
                           </Button>

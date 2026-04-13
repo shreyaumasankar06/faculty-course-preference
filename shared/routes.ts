@@ -99,13 +99,6 @@ export const api = {
         201: z.custom<Semester>(),
       }
     },
-    setActive: {
-      method: 'PATCH' as const,
-      path: '/api/semesters/:id/active' as const,
-      responses: {
-        200: z.custom<Semester>(),
-      }
-    },
     update: {
       method: 'PATCH' as const,
       path: '/api/semesters/:id' as const,
@@ -117,6 +110,13 @@ export const api = {
     delete: {
       method: 'DELETE' as const,
       path: '/api/semesters/:id' as const,
+      responses: {
+        204: z.undefined(),
+      }
+    },
+    toggleType: {
+      method: 'POST' as const,
+      path: '/api/semesters/toggle/:type' as const,
       responses: {
         204: z.undefined(),
       }

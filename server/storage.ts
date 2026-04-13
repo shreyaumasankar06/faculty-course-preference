@@ -26,9 +26,9 @@ export interface IStorage {
   // Semesters
   getSemesters(): Promise<Semester[]>;
   createSemester(semester: InsertSemester): Promise<Semester>;
-  setActiveSemester(id: number): Promise<Semester>;
   updateSemester(id: number, semester: Partial<InsertSemester>): Promise<Semester>;
   deleteSemester(id: number): Promise<void>;
+  toggleSemestersByType(type: "odd" | "even"): Promise<void>;
 
   // Courses
   getCourses(): Promise<Course[]>;
@@ -92,12 +92,6 @@ export class DatabaseStorage implements IStorage {
     return semester;
   }
 
-  async setActiveSemester(id: number): Promise<Semester> {
-    await db.update(semesters).set({ isActive: false });
-    const [semester] = await db.update(semesters).set({ isActive: true }).where(eq(semesters.id, id)).returning();
-    return semester;
-  }
-
   async updateSemester(id: number, partialSemester: Partial<InsertSemester>): Promise<Semester> {
     const [semester] = await db.update(semesters).set(partialSemester).where(eq(semesters.id, id)).returning();
     return semester;
@@ -105,6 +99,14 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSemester(id: number): Promise<void> {
     await db.delete(semesters).where(eq(semesters.id, id));
+  }
+
+  async toggleSemestersByType(type: "odd" | "even"): Promise<void> {
+    const activeValue = type === "odd" ? 0 : 1;
+    const inactiveValue = type === "odd" ? 1 : 0;
+
+    await db.update(semesters).set({ isActive: true }).where(eq(semesters.odd_or_even, activeValue));
+    await db.update(semesters).set({ isActive: false }).where(eq(semesters.odd_or_even, inactiveValue));
   }
 
   async getCourses(): Promise<Course[]> {
