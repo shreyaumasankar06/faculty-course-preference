@@ -104,22 +104,6 @@ export function useCreateSemester() {
   });
 }
 
-export function useSetActiveSemester() {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-  return useMutation({
-    mutationFn: (id: number) => 
-      fetchApi<Semester>(buildUrl(api.semesters.setActive.path, { id }), {
-        method: api.semesters.setActive.method,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [api.semesters.list.path] });
-      toast({ title: "Active semester updated" });
-    },
-    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
-  });
-}
-
 export function useCreateCourse() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -274,5 +258,21 @@ export function useDeleteProgram() {
       toast({ title: "Program deleted successfully" });
     },
     onError: (err) => toast({ title: "Failed to delete program", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useToggleSemesters() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (type: "odd" | "even") => 
+      fetchApi<void>(buildUrl(api.semesters.toggleType.path, { type }), {
+        method: api.semesters.toggleType.method,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.semesters.list.path] });
+      toast({ title: "Semesters updated successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to toggle semesters", description: err.message, variant: "destructive" }),
   });
 }

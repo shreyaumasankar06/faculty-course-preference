@@ -21,6 +21,7 @@ export const semesters = pgTable("semesters", {
   programId: integer("program_id").notNull(), // references programs.id
   name: text("name").notNull(),
   isActive: boolean("is_active").default(false),
+  odd_or_even: integer("odd_or_even").notNull(), // 0 = Odd, 1 = Even
 });
 
 export const courses = pgTable("courses", {
@@ -29,15 +30,15 @@ export const courses = pgTable("courses", {
   semesterId: integer("semester_id").notNull(), // references semesters.id
   courseCode: text("course_code").notNull(),
   courseName: text("course_name").notNull(),
-  type: text("type").notNull(), // THEORY, LAB
-  syllabusText: text("syllabus_text"),
+  credits: integer("credits").notNull(),
+  type: text("type"), // THEORY, LAB
+  syllabusPath: text("syllabus_path"),
 });
 
 export const previousAllocations = pgTable("previous_allocations", {
   id: serial("id").primaryKey(),
   facultyId: integer("faculty_id").notNull(), // references users.id
   courseId: integer("course_id").notNull(), // references courses.id
-  semesterLabel: text("semester_label").notNull(),
 });
 
 export const preferences = pgTable("preferences", {

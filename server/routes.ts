@@ -45,7 +45,8 @@ async function seedDatabase() {
       const sem = await storage.createSemester({
         programId: prog.id,
         name: "Fall 2026",
-        isActive: true
+        isActive: true,
+        odd_or_even: 0
       });
 
       await storage.createCourse({
@@ -53,8 +54,9 @@ async function seedDatabase() {
         semesterId: sem.id,
         courseCode: "CS101",
         courseName: "Intro to Programming",
+        credits: 4,
         type: "THEORY",
-        syllabusText: "Basic programming concepts"
+        syllabusPath: ""
       });
 
       await storage.createCourse({
@@ -62,8 +64,9 @@ async function seedDatabase() {
         semesterId: sem.id,
         courseCode: "CS101L",
         courseName: "Intro to Programming Lab",
+        credits: 2,
         type: "LAB",
-        syllabusText: "Hands-on programming"
+        syllabusPath: ""
       });
 
       const tomorrow = new Date();
@@ -124,8 +127,8 @@ export async function registerRoutes(
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
-      const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '15m' });
-      res.cookie('token', token, { httpOnly: true, maxAge: 15 * 60 * 1000 });
+      const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '12h' });
+      res.cookie('token', token, { httpOnly: true, maxAge: 12 * 60 * 60 * 1000 });
       
       res.json({ message: "Logged in successfully", user });
     } catch (err) {
@@ -205,11 +208,6 @@ export async function registerRoutes(
     }
   });
 
-  app.patch(api.semesters.setActive.path, authenticateToken, requireAdmin, async (req, res) => {
-    const semester = await storage.setActiveSemester(Number(req.params.id));
-    res.json(semester);
-  });
-
   app.patch(api.semesters.update.path, authenticateToken, requireAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -238,6 +236,19 @@ export async function registerRoutes(
     }
   });
 
+  app.post(api.semesters.toggleType.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const type = req.params.type as "odd" | "even";
+      if (type !== "odd" && type !== "even") {
+        return res.status(400).json({ message: "Invalid type" });
+      }
+      await storage.toggleSemestersByType(type);
+      res.status(204).send();
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
   // Courses
   app.get(api.courses.list.path, authenticateToken, async (req, res) => {
     const courses = await storage.getCourses();
@@ -249,8 +260,12 @@ export async function registerRoutes(
       const input = api.courses.create.input.parse(req.body);
       const course = await storage.createCourse(input);
       res.status(201).json(course);
-    } catch (err) {
-      res.status(400).json({ message: "Validation error" });
+    } catch (err: any) {
+      let msg = "Validation error";
+      if (err instanceof z.ZodError) {
+        msg = err.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(", ");
+      }
+      res.status(400).json({ message: msg });
     }
   });
 
