@@ -10,22 +10,6 @@ export default function AdminDashboard() {
   const { data: preferences = [], isLoading: isLoadingPrefs, refetch: refetchPreferences } = usePreferences();
   const { data: courses = [], isLoading: isLoadingCourses, refetch: refetchCourses } = useCourses();
 
-  if (isLoading || isLoadingPrefs || isLoadingCourses || !stats) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-32 w-full rounded-2xl" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Skeleton className="h-[400px] w-full rounded-2xl" />
-          <Skeleton className="h-[400px] w-full rounded-2xl" />
-        </div>
-      </div>
-    );
-  }
-
   // Use a blue-only palette for the "Top Course Demand" pie chart.
   const COLORS = [
     "hsl(var(--chart-2))",
@@ -63,6 +47,22 @@ export default function AdminDashboard() {
       }))
       .sort((a, b) => b.demand - a.demand);
   }, [courses, preferences]);
+
+  if (isLoading || isLoadingPrefs || isLoadingCourses || !stats) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-32 w-full rounded-2xl" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Skeleton className="h-[400px] w-full rounded-2xl" />
+          <Skeleton className="h-[400px] w-full rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
 
   const topCourseDemand = courseDemand.slice(0, 5);
 
