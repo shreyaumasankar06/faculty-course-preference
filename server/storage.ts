@@ -20,15 +20,21 @@ export interface IStorage {
   // Programs
   getPrograms(): Promise<Program[]>;
   createProgram(program: InsertProgram): Promise<Program>;
+  updateProgram(id: number, program: Partial<InsertProgram>): Promise<Program>;
+  deleteProgram(id: number): Promise<void>;
 
   // Semesters
   getSemesters(): Promise<Semester[]>;
   createSemester(semester: InsertSemester): Promise<Semester>;
   setActiveSemester(id: number): Promise<Semester>;
+  updateSemester(id: number, semester: Partial<InsertSemester>): Promise<Semester>;
+  deleteSemester(id: number): Promise<void>;
 
   // Courses
   getCourses(): Promise<Course[]>;
   createCourse(course: InsertCourse): Promise<Course>;
+  updateCourse(id: number, course: Partial<InsertCourse>): Promise<Course>;
+  deleteCourse(id: number): Promise<void>;
 
   // Preferences
   getPreferences(): Promise<Preference[]>;
@@ -68,6 +74,15 @@ export class DatabaseStorage implements IStorage {
     return program;
   }
 
+  async updateProgram(id: number, partialProgram: Partial<InsertProgram>): Promise<Program> {
+    const [program] = await db.update(programs).set(partialProgram).where(eq(programs.id, id)).returning();
+    return program;
+  }
+
+  async deleteProgram(id: number): Promise<void> {
+    await db.delete(programs).where(eq(programs.id, id));
+  }
+
   async getSemesters(): Promise<Semester[]> {
     return await db.select().from(semesters);
   }
@@ -83,6 +98,15 @@ export class DatabaseStorage implements IStorage {
     return semester;
   }
 
+  async updateSemester(id: number, partialSemester: Partial<InsertSemester>): Promise<Semester> {
+    const [semester] = await db.update(semesters).set(partialSemester).where(eq(semesters.id, id)).returning();
+    return semester;
+  }
+
+  async deleteSemester(id: number): Promise<void> {
+    await db.delete(semesters).where(eq(semesters.id, id));
+  }
+
   async getCourses(): Promise<Course[]> {
     return await db.select().from(courses);
   }
@@ -90,6 +114,15 @@ export class DatabaseStorage implements IStorage {
   async createCourse(insertCourse: InsertCourse): Promise<Course> {
     const [course] = await db.insert(courses).values(insertCourse).returning();
     return course;
+  }
+
+  async updateCourse(id: number, partialCourse: Partial<InsertCourse>): Promise<Course> {
+    const [course] = await db.update(courses).set(partialCourse).where(eq(courses.id, id)).returning();
+    return course;
+  }
+
+  async deleteCourse(id: number): Promise<void> {
+    await db.delete(courses).where(eq(courses.id, id));
   }
 
   async getPreferences(): Promise<Preference[]> {

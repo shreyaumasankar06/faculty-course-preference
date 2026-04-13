@@ -18,6 +18,9 @@ async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
     }
     throw new Error(message);
   }
+  if (res.status === 204) {
+    return undefined as unknown as T;
+  }
   return res.json();
 }
 
@@ -169,5 +172,107 @@ export function useCreateDeadline() {
       toast({ title: "Deadline created successfully" });
     },
     onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useUpdateCourse() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertCourse> }) => 
+      fetchApi<Course>(buildUrl(api.courses.update.path, { id }), {
+        method: api.courses.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.courses.list.path] });
+      toast({ title: "Course updated successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to update course", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useDeleteCourse() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (id: number) => 
+      fetchApi<void>(buildUrl(api.courses.delete.path, { id }), {
+        method: api.courses.delete.method,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.courses.list.path] });
+      toast({ title: "Course deleted successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to delete course", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useUpdateSemester() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertSemester> }) => 
+      fetchApi<Semester>(buildUrl(api.semesters.update.path, { id }), {
+        method: api.semesters.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.semesters.list.path] });
+      toast({ title: "Semester updated successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to update semester", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useDeleteSemester() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (id: number) => 
+      fetchApi<void>(buildUrl(api.semesters.delete.path, { id }), {
+        method: api.semesters.delete.method,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.semesters.list.path] });
+      toast({ title: "Semester deleted successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to delete semester", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useUpdateProgram() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertProgram> }) => 
+      fetchApi<Program>(buildUrl(api.programs.update.path, { id }), {
+        method: api.programs.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.programs.list.path] });
+      toast({ title: "Program updated successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to update program", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useDeleteProgram() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (id: number) => 
+      fetchApi<void>(buildUrl(api.programs.delete.path, { id }), {
+        method: api.programs.delete.method,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.programs.list.path] });
+      toast({ title: "Program deleted successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to delete program", description: err.message, variant: "destructive" }),
   });
 }
