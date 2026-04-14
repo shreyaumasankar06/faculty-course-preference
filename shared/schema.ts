@@ -21,7 +21,7 @@ export const semesters = pgTable("semesters", {
   programId: integer("program_id").notNull(), // references programs.id
   name: text("name").notNull(),
   isActive: boolean("is_active").default(false),
-  odd_or_even: integer("odd_or_even").notNull(), // 0 = Odd, 1 = Even
+  odd_or_even: integer("odd_or_even"), // 0 = Odd, 1 = Even
 });
 
 export const courses = pgTable("courses", {
@@ -31,7 +31,7 @@ export const courses = pgTable("courses", {
   courseCode: text("course_code").notNull(),
   courseName: text("course_name").notNull(),
   credits: integer("credits").notNull(),
-  type: text("type"), // THEORY, LAB
+  type: text("type").notNull().default('Theory'), // Theory, Lab
   syllabusPath: text("syllabus_path"),
 });
 
@@ -76,7 +76,11 @@ export const auditLogs = pgTable("audit_logs", {
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertProgramSchema = createInsertSchema(programs).omit({ id: true });
 export const insertSemesterSchema = createInsertSchema(semesters).omit({ id: true });
-export const insertCourseSchema = createInsertSchema(courses).omit({ id: true });
+export const insertCourseSchema = createInsertSchema(courses)
+  .omit({ id: true })
+  .extend({
+    programId: z.number().optional()
+  });
 export const insertPreviousAllocationSchema = createInsertSchema(previousAllocations).omit({ id: true });
 export const insertPreferenceSchema = createInsertSchema(preferences).omit({ id: true, submittedAt: true, updatedAt: true });
 export const insertDeadlineSchema = createInsertSchema(deadlines).omit({ id: true });

@@ -29,12 +29,14 @@ export interface IStorage {
   updateSemester(id: number, semester: Partial<InsertSemester>): Promise<Semester>;
   deleteSemester(id: number): Promise<void>;
   toggleSemestersByType(type: "odd" | "even"): Promise<void>;
+  findSemester(id: number): Promise<Semester | undefined>;
 
   // Courses
   getCourses(): Promise<Course[]>;
   createCourse(course: InsertCourse): Promise<Course>;
   updateCourse(id: number, course: Partial<InsertCourse>): Promise<Course>;
   deleteCourse(id: number): Promise<void>;
+  findCourseByCode(code: string): Promise<Course | undefined>;
 
   // Preferences
   getPreferences(): Promise<Preference[]>;
@@ -109,6 +111,11 @@ export class DatabaseStorage implements IStorage {
     await db.update(semesters).set({ isActive: false }).where(eq(semesters.odd_or_even, inactiveValue));
   }
 
+  async findSemester(id: number): Promise<Semester | undefined> {
+    const [semester] = await db.select().from(semesters).where(eq(semesters.id, id));
+    return semester;
+  }
+
   async getCourses(): Promise<Course[]> {
     return await db.select().from(courses);
   }
@@ -125,6 +132,11 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCourse(id: number): Promise<void> {
     await db.delete(courses).where(eq(courses.id, id));
+  }
+
+  async findCourseByCode(code: string): Promise<Course | undefined> {
+    const [course] = await db.select().from(courses).where(eq(courses.courseCode, code));
+    return course;
   }
 
   async getPreferences(): Promise<Preference[]> {

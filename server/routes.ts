@@ -55,7 +55,7 @@ async function seedDatabase() {
         courseCode: "CS101",
         courseName: "Intro to Programming",
         credits: 4,
-        type: "THEORY",
+        type: "Theory",
         syllabusPath: ""
       });
 
@@ -65,7 +65,7 @@ async function seedDatabase() {
         courseCode: "CS101L",
         courseName: "Intro to Programming Lab",
         credits: 2,
-        type: "LAB",
+        type: "Lab",
         syllabusPath: ""
       });
 
@@ -257,15 +257,76 @@ export async function registerRoutes(
 
   app.post(api.courses.create.path, authenticateToken, requireAdmin, async (req, res) => {
     try {
-      const input = api.courses.create.input.parse(req.body);
-      const course = await storage.createCourse(input);
+      let { courseCode, courseName, credits, type, semesterId, syllabusPath } = req.body;
+
+      // 1. Sanitize Input (Auto-fix)
+      courseCode = courseCode?.trim().toUpperCase();
+      courseName = courseName?.trim();
+      
+      if (type) {
+        type = type.trim().toLowerCase();
+        if (type === "lab") type = "Lab";
+        else type = "Theory";
+      } else {
+        type = "Theory"; // default fallback
+      }
+
+      if (!["Theory", "Lab"].includes(type)) {
+        type = "Theory";
+      }
+
+      const creditsNum = Number(credits);
+      const semesterIdNum = Number(semesterId);
+
+      // 2. Smart Validation (Forgiving)
+      if (!courseCode || courseCode.length < 3) {
+        return res.status(400).json({ message: "Course code must be at least 3 characters" });
+      }
+      if (!courseName || courseName.length < 3) {
+        return res.status(400).json({ message: "Course name is too short" });
+      }
+      if (isNaN(semesterIdNum)) {
+        return res.status(400).json({ message: "Invalid semester selected" });
+      }
+
+      const finalCredits = isNaN(creditsNum) || creditsNum < 0 ? 0 : creditsNum;
+
+      // 3. Fetch Semester to extract programId
+      const semester = await storage.findSemester(semesterIdNum);
+      if (!semester) {
+        return res.status(400).json({ message: "Invalid semester selected" });
+      }
+
+      const programId = semester.programId;
+
+      const existingCourse = await storage.findCourseByCode(courseCode);
+      if (existingCourse) {
+        return res.status(400).json({ message: `Course with code ${courseCode} already exists` });
+      }
+
+      console.log("Creating course with:", {
+        courseCode,
+        courseName,
+        credits: finalCredits,
+        type,
+        semesterId: semesterIdNum,
+        programId
+      });
+
+      // 4. Clean DB Insertion
+      const course = await storage.createCourse({
+        courseCode,
+        courseName,
+        credits: finalCredits,
+        type,
+        semesterId: semesterIdNum,
+        programId,
+        syllabusPath: syllabusPath || ""
+      });
+
       res.status(201).json(course);
     } catch (err: any) {
-      let msg = "Validation error";
-      if (err instanceof z.ZodError) {
-        msg = err.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(", ");
-      }
-      res.status(400).json({ message: msg });
+      res.status(500).json({ message: err.message || "Internal server error" });
     }
   });
 
@@ -273,6 +334,23 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id);
       const input = api.courses.update.input.parse(req.body);
+
+      // Normalize type for updates
+      if (input.type) {
+        let type = input.type.trim().toLowerCase();
+        if (type === "lab") input.type = "Lab";
+        else input.type = "Theory";
+      }
+
+      // Automatically derive programId if semesterId is changed
+      if (input.semesterId) {
+        const semester = await storage.findSemester(input.semesterId);
+        if (semester) {
+          input.programId = semester.programId;
+        }
+      }
+
+      console.log(`Updating course ${id} with:`, input);
       const course = await storage.updateCourse(id, input);
       res.json(course);
     } catch (err: any) {

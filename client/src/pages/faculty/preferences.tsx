@@ -61,8 +61,8 @@ export default function FacultyPreferences() {
 
   const currentSemId = parseInt(selectedSemId);
   const semCourses = courses.filter(c => c.semesterId === currentSemId);
-  const theoryCourses = semCourses.filter(c => c.type === 'THEORY');
-  const labCourses = semCourses.filter(c => c.type === 'LAB');
+  const theoryCourses = semCourses.filter(c => c.type === 'Theory');
+  const labCourses = semCourses.filter(c => c.type === 'Lab');
 
   // Check deadline
   const semDeadline = deadlines.find(d => d.semesterId === currentSemId);
