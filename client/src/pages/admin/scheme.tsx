@@ -38,24 +38,24 @@ export default function AdminScheme() {
   
   const [courseCode, setCourseCode] = useState("");
   const [courseName, setCourseName] = useState("");
-  const [courseCredits, setCourseCredits] = useState("3");
-  const [courseType, setCourseType] = useState("THEORY");
+  const [courseCredits, setCourseCredits] = useState("0");
+  const [courseType, setCourseType] = useState("Theory");
   const [courseSemId, setCourseSemId] = useState("");
 
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [editCourseCode, setEditCourseCode] = useState("");
   const [editCourseName, setEditCourseName] = useState("");
   const [editCourseCredits, setEditCourseCredits] = useState("3");
-  const [editCourseType, setEditCourseType] = useState("THEORY");
+  const [editCourseType, setEditCourseType] = useState("Theory");
   const [editCourseSemId, setEditCourseSemId] = useState("");
 
   const openEditDialog = (c: Course) => {
     setEditingCourse(c);
     setEditCourseCode(c.courseCode);
     setEditCourseName(c.courseName);
-    setEditCourseCredits(c.credits.toString());
-    setEditCourseType(c.type || "THEORY");
-    setEditCourseSemId(c.semesterId.toString());
+    setEditCourseCredits(c.credits?.toString() || "0");
+    setEditCourseType(c.type || "Theory");
+    setEditCourseSemId(c.semesterId?.toString() || "");
   };
 
   const handleUpdateCourse = (e: React.FormEvent) => {
@@ -71,7 +71,7 @@ export default function AdminScheme() {
         courseName: editCourseName, 
         type: editCourseType, 
         semesterId: sem.id, 
-        programId: sem.programId
+        credits: parseInt(editCourseCredits)
       }
     }, {
       onSuccess: () => setEditingCourse(null)
@@ -188,7 +188,7 @@ export default function AdminScheme() {
 
     createCourse.mutate({ 
       courseCode, courseName, credits: parseInt(courseCredits), type: courseType, 
-      semesterId: sem.id, programId: sem.programId, syllabusPath: "" 
+      semesterId: sem.id, syllabusPath: "" 
     }, {
       onSuccess: () => { setCourseCode(""); setCourseName(""); setCourseCredits("3"); setCourseSemId(""); }
     });
@@ -254,8 +254,8 @@ export default function AdminScheme() {
                           <Select value={courseType} onValueChange={setCourseType}>
                             <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="THEORY">Theory</SelectItem>
-                              <SelectItem value="LAB">Lab</SelectItem>
+                              <SelectItem value="Theory">Theory</SelectItem>
+                              <SelectItem value="Lab">Lab</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -304,7 +304,7 @@ export default function AdminScheme() {
                       <TableCell className="font-medium">{c.courseName}</TableCell>
                       <TableCell>{c.credits}</TableCell>
                       <TableCell>
-                        <Badge variant={c.type === 'THEORY' ? 'default' : 'secondary'} className="rounded-md font-semibold tracking-wide">
+                        <Badge variant={c.type === 'Theory' ? 'default' : 'secondary'} className="rounded-md font-semibold tracking-wide">
                           {c.type}
                         </Badge>
                       </TableCell>
@@ -341,8 +341,8 @@ export default function AdminScheme() {
                         <Select value={editCourseType} onValueChange={setEditCourseType}>
                           <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="THEORY">Theory</SelectItem>
-                            <SelectItem value="LAB">Lab</SelectItem>
+                            <SelectItem value="Theory">Theory</SelectItem>
+                            <SelectItem value="Lab">Lab</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>

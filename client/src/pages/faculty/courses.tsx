@@ -73,8 +73,8 @@ export default function FacultyCourses() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All Types</SelectItem>
-                <SelectItem value="THEORY">Theory</SelectItem>
-                <SelectItem value="LAB">Laboratory</SelectItem>
+                <SelectItem value="Theory">Theory</SelectItem>
+                <SelectItem value="Lab">Laboratory</SelectItem>
               </SelectContent>
             </Select>
             <Select value={filterProg} onValueChange={setFilterProg}>
@@ -113,13 +113,13 @@ export default function FacultyCourses() {
             const prog = programs.find(p => p.id === c.programId);
             return (
               <Card key={c.id} className="border border-border/50 shadow-sm hover:shadow-lg transition-shadow rounded-2xl overflow-hidden group">
-                <div className={`h-2 w-full ${c.type === 'THEORY' ? 'bg-primary' : 'bg-accent'}`} />
+                <div className={`h-2 w-full ${c.type === 'Theory' ? 'bg-primary' : 'bg-accent'}`} />
                 <CardContent className="p-6">
                   <div className="flex justify-between items-start mb-4">
                     <Badge variant="outline" className="font-mono bg-secondary/50 rounded-md">
                       {c.courseCode}
                     </Badge>
-                    <Badge variant={c.type === 'THEORY' ? 'default' : 'secondary'} className="rounded-md shadow-sm">
+                    <Badge variant={c.type === 'Theory' ? 'default' : 'secondary'} className="rounded-md shadow-sm">
                       {c.type}
                     </Badge>
                   </div>
