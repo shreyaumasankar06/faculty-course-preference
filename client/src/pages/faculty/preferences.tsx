@@ -44,7 +44,7 @@ export default function FacultyPreferences() {
   };
 
   const activeSemesters = semesters.filter(s => s.isActive);
-  const [selectedSemId, setSelectedSemId] = useState<string>(activeSemesters[0]?.id.toString() || "");
+  const selectedSemId = activeSemesters[0]?.id.toString() || "";
 
   const [selectedTheory, setSelectedTheory] = useState<number[]>([]);
   const [selectedLab, setSelectedLab] = useState<number[]>([]);
@@ -97,18 +97,6 @@ export default function FacultyPreferences() {
           <p className="text-muted-foreground mt-1">Select the courses you wish to teach.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Select value={selectedSemId} onValueChange={setSelectedSemId}>
-            <SelectTrigger className="w-[250px] h-11 rounded-xl bg-white border-border shadow-sm">
-              <SelectValue placeholder="Select Semester" />
-            </SelectTrigger>
-            <SelectContent>
-              {activeSemesters.map(s => (
-                <SelectItem key={s.id} value={s.id.toString()}>
-                  {programs.find(p=>p.id===s.programId)?.name} - {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <Button 
             variant="outline" 
             size="icon"
