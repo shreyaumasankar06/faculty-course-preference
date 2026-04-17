@@ -40,11 +40,10 @@ export default function FacultyDashboard() {
 
   const activeSemesters = semesters.filter(s => s.isActive);
   // Get applicable deadlines for active semesters
-  const activeDeadlines = deadlines.filter(d => 
-    activeSemesters.some(s => s.id === d.semesterId)
-  ).sort((a,b) => new Date(a.deadlineTimestamp).getTime() - new Date(b.deadlineTimestamp).getTime());
+  // Get applicable deadlines (global)
+  const activeDeadlines = [...deadlines].sort((a, b) => new Date(a.deadlineTimestamp).getTime() - new Date(b.deadlineTimestamp).getTime());
 
-  const upcomingDeadline = activeDeadlines.find(d => new Date(d.deadlineTimestamp) > new Date());
+  const upcomingDeadline = activeDeadlines.find(d => new Date(d.deadlineTimestamp) > new Date() && !d.isLocked);
   const myPrefs = preferences.filter(p => p.facultyId === user?.id);
 
   return (
@@ -67,7 +66,7 @@ export default function FacultyDashboard() {
             </div>
             <h3 className="text-xl font-serif font-bold mb-2">Active Semesters</h3>
             <p className="text-muted-foreground mb-6">The administration has opened these sessions for preference submission.</p>
-            
+
             <div className="space-y-3">
               {activeSemesters.length === 0 ? (
                 <div className="text-sm p-4 bg-secondary rounded-lg">No active semesters currently open.</div>
@@ -101,8 +100,8 @@ export default function FacultyDashboard() {
               <div className="h-12 w-12 bg-accent/10 rounded-xl flex items-center justify-center">
                 <Clock className="h-6 w-6 text-accent" />
               </div>
-              <Button 
-                variant="ghost" 
+              <Button
+                variant="ghost"
                 size="icon"
                 onClick={handleRefreshStatus}
                 disabled={isRefreshing}
@@ -114,7 +113,7 @@ export default function FacultyDashboard() {
             </div>
             <h3 className="text-xl font-serif font-bold mb-2">Submission Status</h3>
             <p className="text-muted-foreground mb-6 flex-1">Check if you have completed your requirements for the current cycle.</p>
-            
+
             {activeSemesters.length > 0 ? (
               <div className="bg-secondary/30 p-6 rounded-xl border border-border/50 text-center space-y-4">
                 {myPrefs.length >= activeSemesters.length ? (

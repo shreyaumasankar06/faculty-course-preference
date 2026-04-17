@@ -30,11 +30,13 @@ export default function AdminDashboard() {
 
     for (const pref of preferences as any[]) {
       const facultyId: number = pref.facultyId;
-      const theoryIds: number[] = pref.theoryCourseIds || [];
-      const labIds: number[] = pref.labCourseIds || [];
+      const slotIds: (number | null)[] = [
+        pref.theoryPref1, pref.theoryPref2, pref.theoryPref3, pref.theoryPref4,
+        pref.labPref1, pref.labPref2, pref.labPref3
+      ];
 
-      for (const courseId of [...theoryIds, ...labIds]) {
-        if (!courseIdToCode.has(courseId)) continue;
+      for (const courseId of slotIds) {
+        if (!courseId || !courseIdToCode.has(courseId)) continue;
         if (!facultyByCourseId.has(courseId)) facultyByCourseId.set(courseId, new Set());
         facultyByCourseId.get(courseId)!.add(facultyId);
       }

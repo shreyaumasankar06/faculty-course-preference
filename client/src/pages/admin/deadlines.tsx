@@ -4,7 +4,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CalendarClock, Plus, RefreshCw, Trash2, Eye, EyeOff } from "lucide-react";
 import { format } from "date-fns";
@@ -17,7 +16,6 @@ export default function AdminDeadlines() {
   const createDeadline = useCreateDeadline();
   const deleteDeadline = useDeleteDeadline();
 
-  const [semesterId, setSemesterId] = useState("");
   const [deadlineName, setDeadlineName] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("23:59");
@@ -25,7 +23,6 @@ export default function AdminDeadlines() {
   const [deletePassword, setDeletePassword] = useState("");
   const [showDeletePassword, setShowDeletePassword] = useState(false);
 
-  const activeSemesters = semesters.filter(s => s.isActive);
 
   const handleRefresh = () => {
     // Refresh all dependent data so names/labels stay consistent.
@@ -34,16 +31,15 @@ export default function AdminDeadlines() {
 
   const handleCreateDeadline = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!semesterId || !date) return;
+    if (!date) return;
 
     const dateTimeString = `${date}T${time}:00`;
     createDeadline.mutate({
-      semesterId: parseInt(semesterId),
       name: deadlineName,
       deadlineTimestamp: new Date(dateTimeString),
       isLocked: false
     }, {
-      onSuccess: () => { setSemesterId(""); setDeadlineName(""); setDate(""); }
+      onSuccess: () => { setDeadlineName(""); setDate(""); }
     });
   };
 
@@ -81,22 +77,6 @@ export default function AdminDeadlines() {
           </CardHeader>
           <CardContent className="pt-6">
             <form onSubmit={handleCreateDeadline} className="space-y-5">
-              <div className="space-y-2">
-                <Label>Active Semester</Label>
-                <Select value={semesterId} onValueChange={setSemesterId} required>
-                  <SelectTrigger className="rounded-xl bg-background border-border">
-                    <SelectValue placeholder="Select..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {activeSemesters.length === 0 && <SelectItem value="none" disabled>No active semesters</SelectItem>}
-                    {activeSemesters.map(s => (
-                      <SelectItem key={s.id} value={s.id.toString()}>
-                        {programs.find(p => p.id === s.programId)?.name} - {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="space-y-2">
                 <Label>Deadline Name</Label>
                 <Input placeholder="e.g. Phase 1 Submission" required value={deadlineName} onChange={e => setDeadlineName(e.target.value)} className="rounded-xl border-border bg-background" />
@@ -137,13 +117,10 @@ export default function AdminDeadlines() {
               ) : (
                 deadlines.map(d => {
                   const isPast = new Date(d.deadlineTimestamp) < new Date();
-                  const sem = semesters.find(s => s.id === d.semesterId);
-                  const prog = programs.find(p => p.id === sem?.programId);
                   return (
                     <div key={d.id} className={`p-6 flex items-center justify-between transition-colors group ${isPast ? 'bg-muted/30' : 'bg-white hover:bg-secondary/20'}`}>
                       <div>
-                        <h4 className="font-semibold text-lg">{d.name || prog?.name}</h4>
-                        <p className="text-muted-foreground">{prog?.name} - {sem?.name}</p>
+                        <h4 className="font-semibold text-lg">{d.name || "Global Deadline"}</h4>
                       </div>
                       <div className="flex items-center gap-6">
                         <div className="text-right">
@@ -153,7 +130,7 @@ export default function AdminDeadlines() {
                           <div className="text-sm text-muted-foreground">
                             {format(new Date(d.deadlineTimestamp), "hh:mm a")}
                           </div>
-                          {isPast ? (
+                          {isPast || d.isLocked ? (
                             <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 bg-destructive/10 text-destructive rounded-md">CLOSED</span>
                           ) : (
                             <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-md">ACTIVE</span>

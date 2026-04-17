@@ -44,16 +44,21 @@ export const previousAllocations = pgTable("previous_allocations", {
 export const preferences = pgTable("preferences", {
   id: serial("id").primaryKey(),
   facultyId: integer("faculty_id").notNull(), // references users.id
-  semesterId: integer("semester_id").notNull(), // references semesters.id
-  theoryCourseIds: integer("theory_course_ids").array().notNull(),
-  labCourseIds: integer("lab_course_ids").array().notNull(),
+  deadlineId: integer("deadline_id").notNull(), // references deadlines.id
+  theoryPref1: integer("theory_pref_1"), // references courses.id
+  theoryPref2: integer("theory_pref_2"), // references courses.id
+  theoryPref3: integer("theory_pref_3"), // references courses.id
+  theoryPref4: integer("theory_pref_4"), // references courses.id
+  labPref1: integer("lab_pref_1"), // references courses.id
+  labPref2: integer("lab_pref_2"), // references courses.id
+  labPref3: integer("lab_pref_3"), // references courses.id
+  coursesChecklist: integer("courses_checklist").array(), // array of course ids
+  electivesChecklist: integer("electives_checklist").array(), // array of elective ids
   submittedAt: timestamp("submitted_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const deadlines = pgTable("deadlines", {
   id: serial("id").primaryKey(),
-  semesterId: integer("semester_id").notNull(), // references semesters.id
   name: text("name").notNull().default(''),
   deadlineTimestamp: timestamp("deadline_timestamp").notNull(),
   isLocked: boolean("is_locked").default(false),
@@ -98,7 +103,7 @@ export const insertCourseSchema = createInsertSchema(courses)
     credits: z.number().min(0, "Credits cannot be negative").max(4, "Credits cannot be more than 4")
   });
 export const insertPreviousAllocationSchema = createInsertSchema(previousAllocations).omit({ id: true });
-export const insertPreferenceSchema = createInsertSchema(preferences).omit({ id: true, submittedAt: true, updatedAt: true });
+export const insertPreferenceSchema = createInsertSchema(preferences).omit({ id: true, submittedAt: true });
 export const insertDeadlineSchema = createInsertSchema(deadlines)
   .omit({ id: true })
   .extend({

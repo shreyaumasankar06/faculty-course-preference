@@ -73,9 +73,9 @@ async function seedDatabase() {
       tomorrow.setDate(tomorrow.getDate() + 1);
 
       await storage.createDeadline({
-        semesterId: sem.id,
         deadlineTimestamp: tomorrow,
-        isLocked: false
+        isLocked: false,
+        name: "Initial Deadline"
       });
       console.log("Seeded Programs, Semesters, Courses, and Deadlines");
     }
@@ -173,8 +173,12 @@ export async function registerRoutes(
       const hashed = await bcrypt.hash(newPassword, 10);
       await storage.updateUserPassword(user.id, hashed);
       res.json({ message: "Password reset successful" });
-    } catch (err) {
-      res.status(400).json({ message: "Validation error" });
+    } catch (err: any) {
+      console.error("Deadline creation error:", err);
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors.map(e => e.message).join(", ") });
+      }
+      res.status(400).json({ message: err.message || "Validation error" });
     }
   });
 
@@ -189,8 +193,12 @@ export async function registerRoutes(
       const input = api.programs.create.input.parse(req.body);
       const program = await storage.createProgram(input);
       res.status(201).json(program);
-    } catch (err) {
-      res.status(400).json({ message: "Validation error" });
+    } catch (err: any) {
+      console.error("Deadline creation error:", err);
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors.map(e => e.message).join(", ") });
+      }
+      res.status(400).json({ message: err.message || "Validation error" });
     }
   });
 
@@ -258,8 +266,12 @@ export async function registerRoutes(
       const input = api.semesters.create.input.parse(req.body);
       const semester = await storage.createSemester(input);
       res.status(201).json(semester);
-    } catch (err) {
-      res.status(400).json({ message: "Validation error" });
+    } catch (err: any) {
+      console.error("Deadline creation error:", err);
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors.map(e => e.message).join(", ") });
+      }
+      res.status(400).json({ message: err.message || "Validation error" });
     }
   });
 
@@ -520,20 +532,26 @@ export async function registerRoutes(
     try {
       const input = api.preferences.create.input.parse(req.body);
 
-      // Check deadline
+      // Check deadline: validate against provided deadlineId or pick the latest one
       const deadlines = await storage.getDeadlines();
-      const activeDeadline = deadlines.find(d => d.semesterId === input.semesterId);
+      const targetDeadline = input.deadlineId
+        ? deadlines.find(d => d.id === input.deadlineId)
+        : deadlines[0];
 
-      if (activeDeadline && new Date() > new Date(activeDeadline.deadlineTimestamp) || activeDeadline?.isLocked) {
-        return res.status(400).json({ message: "Deadline has passed or submissions are locked" });
+      if (targetDeadline && (new Date() > new Date(targetDeadline.deadlineTimestamp) || targetDeadline.isLocked)) {
+        return res.status(400).json({ message: "The selected submission deadline has passed or submissions are locked." });
       }
 
       input.facultyId = req.user.id; // Override to logged in user
 
       const preference = await storage.createPreference(input);
       res.status(201).json(preference);
-    } catch (err) {
-      res.status(400).json({ message: "Validation error" });
+    } catch (err: any) {
+      console.error("Deadline creation error:", err);
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors.map(e => e.message).join(", ") });
+      }
+      res.status(400).json({ message: err.message || "Validation error" });
     }
   });
 
@@ -545,14 +563,16 @@ export async function registerRoutes(
 
   app.post(api.deadlines.create.path, authenticateToken, requireAdmin, async (req, res) => {
     try {
-      const input = {
-        ...api.deadlines.create.input.parse(req.body),
-        deadlineTimestamp: new Date(req.body.deadlineTimestamp)
-      };
+      console.log("Create deadline request body:", req.body);
+      const input = api.deadlines.create.input.parse(req.body);
       const deadline = await storage.createDeadline(input);
       res.status(201).json(deadline);
-    } catch (err) {
-      res.status(400).json({ message: "Validation error" });
+    } catch (err: any) {
+      console.error("Deadline creation error:", err);
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors.map(e => e.message).join(", ") });
+      }
+      res.status(400).json({ message: err.message || "Validation error" });
     }
   });
 
@@ -680,16 +700,23 @@ export async function registerRoutes(
     }));
 
     // Course demand:
-    // Count how many distinct faculty chose each course across all preference submissions.
-    // (Unnest both theory_course_ids and lab_course_ids)
+    // Count how many distinct faculty chose each course across all 7 preference slots.
     const courseDemandRes = await pool.query(
       `
       WITH all_courses AS (
-        SELECT faculty_id, unnest(theory_course_ids) AS course_id
-        FROM preferences
+        SELECT faculty_id, theory_pref_1 AS course_id FROM preferences WHERE theory_pref_1 IS NOT NULL
         UNION ALL
-        SELECT faculty_id, unnest(lab_course_ids) AS course_id
-        FROM preferences
+        SELECT faculty_id, theory_pref_2 AS course_id FROM preferences WHERE theory_pref_2 IS NOT NULL
+        UNION ALL
+        SELECT faculty_id, theory_pref_3 AS course_id FROM preferences WHERE theory_pref_3 IS NOT NULL
+        UNION ALL
+        SELECT faculty_id, theory_pref_4 AS course_id FROM preferences WHERE theory_pref_4 IS NOT NULL
+        UNION ALL
+        SELECT faculty_id, lab_pref_1 AS course_id FROM preferences WHERE lab_pref_1 IS NOT NULL
+        UNION ALL
+        SELECT faculty_id, lab_pref_2 AS course_id FROM preferences WHERE lab_pref_2 IS NOT NULL
+        UNION ALL
+        SELECT faculty_id, lab_pref_3 AS course_id FROM preferences WHERE lab_pref_3 IS NOT NULL
       )
       SELECT
         c.course_code AS "courseCode",
