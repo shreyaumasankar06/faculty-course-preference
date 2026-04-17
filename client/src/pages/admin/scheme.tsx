@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { usePrograms, useSemesters, useCourses, useCreateProgram, useCreateSemester, useCreateCourse, useUpdateCourse, useDeleteCourse, useUpdateSemester, useDeleteSemester, useUpdateProgram, useDeleteProgram, useToggleSemesters, useVerifyPassword } from "@/hooks/use-api";
+import { usePrograms, useSemesters, useCourses, useCreateProgram, useCreateSemester, useCreateCourse, useUpdateCourse, useDeleteCourse, useUpdateSemester, useDeleteSemester, useUpdateProgram, useDeleteProgram, useToggleSemesters, useVerifyPassword, useElectives, useCreateElective, useUpdateElective, useDeleteElective, useToggleElective } from "@/hooks/use-api";
 import { supabase, getPublicUrl } from "@/lib/supabase";
-import type { Course, Semester, Program } from "@shared/schema";
+import type { Course, Semester, Program, Elective } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,12 @@ export default function AdminScheme() {
   const deleteProgram = useDeleteProgram();
   const toggleSemesters = useToggleSemesters();
   const verifyPassword = useVerifyPassword();
+
+  const { data: electivesData = [], refetch: refetchElectives } = useElectives();
+  const createElective = useCreateElective();
+  const updateElective = useUpdateElective();
+  const deleteElective = useDeleteElective();
+  const toggleElective = useToggleElective();
 
   const [programName, setProgramName] = useState("");
   const [semesterName, setSemesterName] = useState("");
@@ -72,6 +78,23 @@ export default function AdminScheme() {
   const editFileDisplay = editCourseFile ?
     <p className="text-xs text-muted-foreground">Selected: {editCourseFile.name}</p> :
     (!editingCourse?.syllabusPath ? <p className="text-xs text-muted-foreground">No file chosen</p> : null);
+
+  // Elective State
+  const [elecCode, setElecCode] = useState("");
+  const [elecName, setElecName] = useState("");
+  const [elecCredits, setElecCredits] = useState("3");
+  const [elecFile, setElecFile] = useState<File | null>(null);
+  const [elecSearch, setElecSearch] = useState("");
+  const [isAddElecOpen, setIsAddElecOpen] = useState(false);
+  const [editingElec, setEditingElec] = useState<Elective | null>(null);
+  const [deletingElec, setDeletingElec] = useState<Elective | null>(null);
+  const [elecStatusFilter, setElecStatusFilter] = useState("ALL");
+  const [activatingElec, setActivatingElec] = useState<Elective | null>(null);
+
+  const [editElecCode, setEditElecCode] = useState("");
+  const [editElecName, setEditElecName] = useState("");
+  const [editElecCredits, setEditElecCredits] = useState("3");
+  const [editElecFile, setEditElecFile] = useState<File | null>(null);
 
   const openEditDialog = (c: Course) => {
     setEditingCourse(c);
@@ -309,7 +332,7 @@ export default function AdminScheme() {
 
   const handleRefresh = () => {
     // Refresh all scheme-related lists together.
-    void Promise.all([refetchPrograms(), refetchSemesters(), refetchCourses()]);
+    void Promise.all([refetchPrograms(), refetchSemesters(), refetchCourses(), refetchElectives()]);
   };
 
   const handleCreateProgram = (e: React.FormEvent) => {
@@ -333,7 +356,6 @@ export default function AdminScheme() {
         setSelectedProgramId("");
         setNewSemesterType("0");
         setIsAddSemesterOpen(false);
-        toast({ title: "Semester created", description: "New semester has been added successfully." });
       }
     });
   };
@@ -367,6 +389,108 @@ export default function AdminScheme() {
     });
   };
 
+  const handleCreateElective = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let syllabusPath = "";
+    if (elecFile) {
+      const uploadedPath = await uploadSyllabus(elecFile);
+      if (!uploadedPath) return; // Error toast already shown
+      syllabusPath = uploadedPath;
+    }
+
+    createElective.mutate({
+      courseCode: elecCode,
+      courseName: elecName,
+      credits: parseInt(elecCredits),
+      syllabusPath,
+      isActive: false
+    }, {
+      onSuccess: () => {
+        setElecCode("");
+        setElecName("");
+        setElecCredits("3");
+        setElecFile(null);
+        setIsAddElecOpen(false);
+      }
+    });
+  };
+
+  const handleUpdateElective = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingElec) return;
+
+    let syllabusPath = editingElec.syllabusPath;
+    if (editElecFile) {
+      const uploadedPath = await uploadSyllabus(editElecFile);
+      if (!uploadedPath) return;
+      syllabusPath = uploadedPath;
+    }
+
+    updateElective.mutate({
+      id: editingElec.id,
+      data: {
+        courseCode: editElecCode,
+        courseName: editElecName,
+        credits: parseInt(editElecCredits),
+        syllabusPath: syllabusPath || ""
+      }
+    }, {
+      onSuccess: () => {
+        setEditingElec(null);
+        setEditElecFile(null);
+      }
+    });
+  };
+
+  const openEditElecDialog = (e: Elective) => {
+    setEditingElec(e);
+    setEditElecCode(e.courseCode);
+    setEditElecName(e.courseName);
+    setEditElecCredits(e.credits.toString());
+    setEditElecFile(null);
+  };
+
+  const handleDeleteElective = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deletingElec || !deletePassword) return;
+
+    verifyPassword.mutate({ password: deletePassword }, {
+      onSuccess: (data) => {
+        if (data.valid) {
+          deleteElective.mutate(deletingElec.id, {
+            onSuccess: () => {
+              setDeletingElec(null);
+              setDeletePassword("");
+              setShowDeletePassword(false);
+            }
+          });
+        } else {
+          toast({ title: "Invalid Password", variant: "destructive" });
+        }
+      }
+    });
+  };
+
+  const handleToggleElective = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activatingElec) return;
+
+    toggleElective.mutate(activatingElec.id, {
+      onSuccess: () => {
+        setActivatingElec(null);
+        toast({ title: "Status updated", description: `Elective is now ${!activatingElec.isActive ? 'active' : 'inactive'}.` });
+      },
+      onError: (err: any) => {
+        toast({ title: "Update failed", description: err.message || "Failed to update status", variant: "destructive" });
+      }
+    });
+  };
+
+  const filteredElectives = electivesData.filter(e => {
+    return e.courseCode.toLowerCase().includes(elecSearch.toLowerCase()) ||
+      e.courseName.toLowerCase().includes(elecSearch.toLowerCase());
+  });
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
@@ -391,6 +515,7 @@ export default function AdminScheme() {
           <div className="px-6 pt-4 border-b border-border/50 bg-secondary/20">
             <TabsList className="bg-transparent border-none gap-6 pb-4">
               <TabsTrigger value="courses" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-2 text-base">Courses</TabsTrigger>
+              <TabsTrigger value="electives" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-2 text-base">Electives</TabsTrigger>
               <TabsTrigger value="semesters" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-2 text-base">Semesters</TabsTrigger>
               <TabsTrigger value="programs" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-2 text-base">Programs</TabsTrigger>
             </TabsList>
@@ -674,6 +799,226 @@ export default function AdminScheme() {
                 </DialogContent>
               </Dialog>
             </TabsContent>
+            {/* ELECTIVES TAB */}
+            <TabsContent value="electives" className="m-0 focus-visible:ring-0">
+              <div className="p-6 border-b bg-white flex flex-col gap-4">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-semibold text-lg">Elective Catalog</h3>
+                  <Dialog open={isAddElecOpen} onOpenChange={setIsAddElecOpen}>
+                    <DialogTrigger asChild>
+                      <Button className="gap-2 rounded-xl" onClick={() => setIsAddElecOpen(true)}><Plus className="h-4 w-4" /> Add Elective</Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px] rounded-2xl">
+                      <DialogHeader>
+                        <DialogTitle className="font-serif">Add New Elective</DialogTitle>
+                      </DialogHeader>
+                      <form onSubmit={handleCreateElective} className="space-y-4 pt-4">
+                        <div className="space-y-2">
+                          <Label>Course Code</Label>
+                          <Input required value={elecCode} onChange={e => setElecCode(e.target.value)} placeholder="EL001" className="rounded-xl" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Course Name</Label>
+                          <Input required value={elecName} onChange={e => setElecName(e.target.value)} placeholder="Advanced Machine Learning" className="rounded-xl" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Credits</Label>
+                          <Input type="number" required min="1" max="4" value={elecCredits} onChange={e => setElecCredits(e.target.value)} className="rounded-xl" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Syllabus (PDF)</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              type="file"
+                              accept="application/pdf"
+                              onChange={e => setElecFile(e.target.files?.[0] || null)}
+                              className="rounded-xl flex-1"
+                            />
+                          </div>
+                          {elecFile && <p className="text-xs text-muted-foreground">Selected: {elecFile.name}</p>}
+                        </div>
+                        <Button type="submit" className="w-full rounded-xl mt-4" disabled={createElective.isPending || isUploading}>
+                          {isUploading ? "Uploading PDF..." : "Create Elective"}
+                        </Button>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                <div className="flex flex-col md:flex-row gap-3">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search electives..."
+                      value={elecSearch}
+                      onChange={e => setElecSearch(e.target.value)}
+                      className="pl-9 rounded-xl h-10 border-border/50"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <Table>
+                <TableHeader className="bg-secondary/40">
+                  <TableRow>
+                    <TableHead className="font-semibold text-foreground pl-6">Code & Name</TableHead>
+                    <TableHead className="font-semibold text-foreground text-center">Credits</TableHead>
+                    <TableHead className="font-semibold text-foreground text-center">Status</TableHead>
+                    <TableHead className="font-semibold text-foreground text-right pr-6">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredElectives.length === 0 ? (
+                    <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground">No electives found.</TableCell></TableRow>
+                  ) : filteredElectives.map(e => (
+                    <TableRow key={e.id} className="hover:bg-muted/50 transition-colors">
+                      <TableCell className="pl-6">
+                        <div className="flex flex-col">
+                          <span className="font-mono text-sm text-primary font-bold">{e.courseCode}</span>
+                          <span className="font-medium text-foreground">{e.courseName}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="outline" className="rounded-md">{e.credits} Credits</Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {e.isActive ? (
+                          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none rounded-md px-3">Active</Badge>
+                        ) : (
+                          <Badge variant="secondary" className="bg-muted text-muted-foreground rounded-md px-3 font-normal">Inactive</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right pr-6">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={`h-8 w-8 ${e.isActive ? 'text-emerald-600 hover:bg-emerald-50' : 'text-amber-600 hover:bg-amber-50'}`}
+                            onClick={() => setActivatingElec(e)}
+                            title={e.isActive ? "Deactivate Elective" : "Activate Elective"}
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openEditElecDialog(e)} title="Edit Elective">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => setDeletingElec(e)} title="Delete Elective">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+
+              {/* EDIT ELECTIVE DIALOG */}
+              <Dialog open={!!editingElec} onOpenChange={(open) => !open && setEditingElec(null)}>
+                <DialogContent className="sm:max-w-[425px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif">Edit Elective</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleUpdateElective} className="space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <Label>Course Code</Label>
+                      <Input required value={editElecCode} onChange={e => setEditElecCode(e.target.value)} className="rounded-xl" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Course Name</Label>
+                      <Input required value={editElecName} onChange={e => setEditElecName(e.target.value)} className="rounded-xl" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Credits</Label>
+                      <Input type="number" required min="1" max="4" value={editElecCredits} onChange={e => setEditElecCredits(e.target.value)} className="rounded-xl" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Syllabus (PDF - optional update)</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="file"
+                          accept="application/pdf"
+                          onChange={e => setEditElecFile(e.target.files?.[0] || null)}
+                          className="rounded-xl flex-1"
+                        />
+                        {(editElecFile || editingElec?.syllabusPath) && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setPreviewPdfUrl(editElecFile ? URL.createObjectURL(editElecFile) : getPublicUrl(editingElec?.syllabusPath || ""))}
+                            className="rounded-xl"
+                          >
+                            Preview
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <Button type="submit" className="w-full rounded-xl mt-4" disabled={updateElective.isPending || isUploading}>
+                      {isUploading ? "Uploading PDF..." : "Update Elective"}
+                    </Button>
+                  </form>
+                </DialogContent>
+              </Dialog>
+
+              {/* TOGGLE ELECTIVE ACTIVATION DIALOG */}
+              <Dialog open={!!activatingElec} onOpenChange={(open) => !open && setActivatingElec(null)}>
+                <DialogContent className="sm:max-w-[400px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif">Confirm {activatingElec?.isActive ? 'Deactivation' : 'Activation'}</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleToggleElective} className="space-y-4 pt-2">
+                    <p className="text-sm text-muted-foreground">
+                      Are you sure you want to <strong>{activatingElec?.isActive ? 'deactivate' : 'activate'}</strong> the elective <strong>{activatingElec?.courseCode}</strong>?
+                    </p>
+                    <div className="grid grid-cols-2 gap-3 mt-4">
+                      <Button type="button" variant="outline" onClick={() => setActivatingElec(null)} className="rounded-xl">Cancel</Button>
+                      <Button type="submit" className="rounded-xl shadow-md shadow-primary/20 hover:-translate-y-0.5 transition-transform" disabled={toggleElective.isPending}>
+                        {toggleElective.isPending ? "Updating..." : "Confirm"}
+                      </Button>
+                    </div>
+                  </form>
+                </DialogContent>
+              </Dialog>
+
+              {/* DELETE ELECTIVE DIALOG */}
+              <Dialog open={!!deletingElec} onOpenChange={(open) => !open && (setDeletingElec(null), setDeletePassword(""), setShowDeletePassword(false))}>
+                <DialogContent className="sm:max-w-[400px] rounded-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="font-serif text-destructive">Delete Elective</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleDeleteElective} className="space-y-4">
+                    <div className="py-2">
+                      <p>Are you sure you want to delete the elective <strong>{deletingElec?.courseCode} - {deletingElec?.courseName}</strong>?</p>
+                      <p className="text-sm text-muted-foreground mt-2">This action requires your admin password to confirm.</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Admin Password</Label>
+                      <div className="relative">
+                        <Input
+                          type={showDeletePassword ? "text" : "password"}
+                          required
+                          value={deletePassword}
+                          onChange={e => setDeletePassword(e.target.value)}
+                          placeholder="Enter password"
+                          className="rounded-xl pr-10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowDeletePassword(!showDeletePassword)}
+                          className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {showDeletePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-3 mt-4 w-full">
+                      <Button type="button" variant="outline" onClick={() => setDeletingElec(null)} className="rounded-xl flex-1">Cancel</Button>
+                      <Button type="submit" variant="destructive" disabled={deleteElective.isPending} className="rounded-xl flex-1">Delete</Button>
+                    </div>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            </TabsContent>
+
 
             {/* SEMESTERS TAB */}
             <TabsContent value="semesters" className="m-0 focus-visible:ring-0">

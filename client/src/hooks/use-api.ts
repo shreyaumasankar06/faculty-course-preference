@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import type {
-  User, Program, Semester, Course, Preference, Deadline,
-  InsertProgram, InsertSemester, InsertCourse, InsertPreference, InsertDeadline
+  User, Program, Semester, Course, Preference, Deadline, Elective,
+  InsertProgram, InsertSemester, InsertCourse, InsertPreference, InsertDeadline, InsertElective
 } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
@@ -71,6 +71,13 @@ export function useUsers() {
   return useQuery({
     queryKey: [api.users.list.path],
     queryFn: () => fetchApi<User[]>(api.users.list.path),
+  });
+}
+
+export function useElectives() {
+  return useQuery({
+    queryKey: [api.electives.list.path],
+    queryFn: () => fetchApi<Elective[]>(api.electives.list.path),
   });
 }
 
@@ -390,5 +397,73 @@ export function useDeleteUser() {
       toast({ title: "User deleted successfully" });
     },
     onError: (err) => toast({ title: "Failed to delete user", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useCreateElective() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: InsertElective) =>
+      fetchApi<Elective>(api.electives.create.path, {
+        method: api.electives.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.electives.list.path] });
+      toast({ title: "Elective created successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useUpdateElective() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertElective> }) =>
+      fetchApi<Elective>(buildUrl(api.electives.update.path, { id }), {
+        method: api.electives.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.electives.list.path] });
+      toast({ title: "Elective updated successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to update elective", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useDeleteElective() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (id: number) =>
+      fetchApi<void>(buildUrl(api.electives.delete.path, { id }), {
+        method: api.electives.delete.method,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.electives.list.path] });
+      toast({ title: "Elective deleted successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to delete elective", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useToggleElective() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (id: number) =>
+      fetchApi<Elective>(buildUrl(api.electives.toggleActive.path, { id }), {
+        method: api.electives.toggleActive.method,
+      }),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: [api.electives.list.path] });
+      toast({ title: data.isActive ? "Elective Activated" : "Elective Deactivated" });
+    },
+    onError: (err) => toast({ title: "Failed to toggle status", description: err.message, variant: "destructive" }),
   });
 }

@@ -54,8 +54,18 @@ export const preferences = pgTable("preferences", {
 export const deadlines = pgTable("deadlines", {
   id: serial("id").primaryKey(),
   semesterId: integer("semester_id").notNull(), // references semesters.id
+  name: text("name").notNull().default(''),
   deadlineTimestamp: timestamp("deadline_timestamp").notNull(),
   isLocked: boolean("is_locked").default(false),
+});
+
+export const electives = pgTable("electives", {
+  id: serial("id").primaryKey(),
+  courseCode: text("course_code").notNull(),
+  courseName: text("course_name").notNull(),
+  credits: integer("credits").notNull(),
+  syllabusPath: text("syllabus_path"),
+  isActive: boolean("is_active").default(false).notNull(),
 });
 
 export const notifications = pgTable("notifications", {
@@ -94,6 +104,7 @@ export const insertDeadlineSchema = createInsertSchema(deadlines)
   .extend({
     deadlineTimestamp: z.coerce.date()
   });
+export const insertElectiveSchema = createInsertSchema(electives).omit({ id: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, timestamp: true });
 
@@ -113,5 +124,7 @@ export type Deadline = typeof deadlines.$inferSelect;
 export type InsertDeadline = z.infer<typeof insertDeadlineSchema>;
 export type Notification = typeof notifications.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Elective = typeof electives.$inferSelect;
+export type InsertElective = z.infer<typeof insertElectiveSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;

@@ -444,6 +444,69 @@ export async function registerRoutes(
     }
   });
 
+  // Electives
+  app.get(api.electives.list.path, authenticateToken, async (req, res) => {
+    try {
+      const electives = await storage.getElectives();
+      res.json(electives);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
+  app.post(api.electives.create.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const input = api.electives.create.input.parse(req.body);
+      const elective = await storage.createElective(input);
+      res.status(201).json(elective);
+    } catch (err: any) {
+      let msg = err.message || "Validation error";
+      if (err instanceof z.ZodError) {
+        msg = err.errors.map(e => e.message).join(", ");
+      }
+      res.status(400).json({ message: msg });
+    }
+  });
+
+  app.patch(api.electives.update.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = api.electives.update.input.parse(req.body);
+      const elective = await storage.updateElective(id, input);
+      res.json(elective);
+    } catch (err: any) {
+      let msg = err.message || "Validation error";
+      if (err instanceof z.ZodError) {
+        msg = err.errors.map(e => e.message).join(", ");
+      }
+      res.status(400).json({ message: msg });
+    }
+  });
+
+  app.delete(api.electives.delete.path, authenticateToken, requireAdmin, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteElective(id);
+      res.status(204).send();
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
+  app.post(api.electives.toggleActive.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const electives = await storage.getElectives();
+      const elective = electives.find(e => e.id === id);
+      if (!elective) return res.status(404).json({ message: "Elective not found" });
+
+      const updated = await storage.updateElective(id, { isActive: !elective.isActive });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
   // Preferences
   app.get(api.preferences.list.path, authenticateToken, async (req: any, res) => {
     let preferences = await storage.getPreferences();

@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import {
   insertUserSchema, insertProgramSchema, insertSemesterSchema,
-  insertCourseSchema, insertPreferenceSchema, insertDeadlineSchema,
-  type User, type Program, type Semester, type Course, type Preference, type Deadline
+  insertCourseSchema, insertPreferenceSchema, insertDeadlineSchema, insertElectiveSchema,
+  type User, type Program, type Semester, type Course, type Preference, type Deadline, type Elective
 } from './schema';
 
 export const errorSchemas = {
@@ -247,6 +247,45 @@ export const api = {
         204: z.undefined(),
         401: errorSchemas.unauthorized,
         403: z.object({ message: z.string() }),
+      }
+    }
+  },
+  electives: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/electives' as const,
+      responses: {
+        200: z.array(z.custom<Elective>()),
+      }
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/electives' as const,
+      input: insertElectiveSchema,
+      responses: {
+        201: z.custom<Elective>(),
+      }
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/electives/:id' as const,
+      input: insertElectiveSchema.partial(),
+      responses: {
+        200: z.custom<Elective>(),
+      }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/electives/:id' as const,
+      responses: {
+        204: z.undefined(),
+      }
+    },
+    toggleActive: {
+      method: 'POST' as const,
+      path: '/api/electives/:id/toggle-active' as const,
+      responses: {
+        200: z.custom<Elective>(),
       }
     }
   },

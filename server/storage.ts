@@ -1,12 +1,12 @@
 import { db } from "./db";
 import {
   users, programs, semesters, courses, previousAllocations,
-  preferences, deadlines, notifications, auditLogs,
+  preferences, deadlines, electives, notifications, auditLogs,
   type User, type InsertUser, type Program, type InsertProgram,
   type Semester, type InsertSemester, type Course, type InsertCourse,
   type PreviousAllocation, type InsertPreviousAllocation,
   type Preference, type InsertPreference, type Deadline, type InsertDeadline,
-  type Notification, type InsertNotification, type AuditLog, type InsertAuditLog
+  type Notification, type InsertNotification, type Elective, type InsertElective, type AuditLog, type InsertAuditLog
 } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 
@@ -50,6 +50,12 @@ export interface IStorage {
   getDeadlines(): Promise<Deadline[]>;
   createDeadline(deadline: InsertDeadline): Promise<Deadline>;
   deleteDeadline(id: number): Promise<void>;
+
+  // Electives
+  getElectives(): Promise<Elective[]>;
+  createElective(elective: InsertElective): Promise<Elective>;
+  updateElective(id: number, elective: Partial<InsertElective>): Promise<Elective>;
+  deleteElective(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -176,6 +182,25 @@ export class DatabaseStorage implements IStorage {
   }
   async deleteDeadline(id: number): Promise<void> {
     await db.delete(deadlines).where(eq(deadlines.id, id));
+  }
+
+  // Electives
+  async getElectives(): Promise<Elective[]> {
+    return await db.select().from(electives);
+  }
+
+  async createElective(insertElective: InsertElective): Promise<Elective> {
+    const [elective] = await db.insert(electives).values(insertElective).returning();
+    return elective;
+  }
+
+  async updateElective(id: number, partialElective: Partial<InsertElective>): Promise<Elective> {
+    const [elective] = await db.update(electives).set(partialElective).where(eq(electives.id, id)).returning();
+    return elective;
+  }
+
+  async deleteElective(id: number): Promise<void> {
+    await db.delete(electives).where(eq(electives.id, id));
   }
 }
 

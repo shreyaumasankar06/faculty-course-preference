@@ -18,6 +18,7 @@ export default function AdminDeadlines() {
   const deleteDeadline = useDeleteDeadline();
 
   const [semesterId, setSemesterId] = useState("");
+  const [deadlineName, setDeadlineName] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("23:59");
   const [deletingDeadline, setDeletingDeadline] = useState<Deadline | null>(null);
@@ -38,10 +39,11 @@ export default function AdminDeadlines() {
     const dateTimeString = `${date}T${time}:00`;
     createDeadline.mutate({
       semesterId: parseInt(semesterId),
+      name: deadlineName,
       deadlineTimestamp: new Date(dateTimeString),
       isLocked: false
     }, {
-      onSuccess: () => { setSemesterId(""); setDate(""); }
+      onSuccess: () => { setSemesterId(""); setDeadlineName(""); setDate(""); }
     });
   };
 
@@ -96,6 +98,10 @@ export default function AdminDeadlines() {
                 </Select>
               </div>
               <div className="space-y-2">
+                <Label>Deadline Name</Label>
+                <Input placeholder="e.g. Phase 1 Submission" required value={deadlineName} onChange={e => setDeadlineName(e.target.value)} className="rounded-xl border-border bg-background" />
+              </div>
+              <div className="space-y-2">
                 <Label>Closing Date</Label>
                 <Input type="date" required value={date} onChange={e => setDate(e.target.value)} className="rounded-xl border-border bg-background" />
               </div>
@@ -136,8 +142,8 @@ export default function AdminDeadlines() {
                   return (
                     <div key={d.id} className={`p-6 flex items-center justify-between transition-colors group ${isPast ? 'bg-muted/30' : 'bg-white hover:bg-secondary/20'}`}>
                       <div>
-                        <h4 className="font-semibold text-lg">{prog?.name}</h4>
-                        <p className="text-muted-foreground">{sem?.name}</p>
+                        <h4 className="font-semibold text-lg">{d.name || prog?.name}</h4>
+                        <p className="text-muted-foreground">{prog?.name} - {sem?.name}</p>
                       </div>
                       <div className="flex items-center gap-6">
                         <div className="text-right">

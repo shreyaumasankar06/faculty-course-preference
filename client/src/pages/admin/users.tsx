@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useUsers, useCreateUser, useUpdateUser, useDeleteUser } from "@/hooks/use-api";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import { type User } from "@shared/schema";
 
 export default function AdminUsers() {
     const { data: users = [], isLoading } = useUsers();
+    const { toast } = useToast();
     const createUser = useCreateUser();
     const updateUser = useUpdateUser();
     const deleteUser = useDeleteUser();
@@ -35,9 +37,12 @@ export default function AdminUsers() {
     const [editEmail, setEditEmail] = useState("");
     const [editRole, setEditRole] = useState("");
     const [editPassword, setEditPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
     const [showEditPassword, setShowEditPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [adminPasswordEdit, setAdminPasswordEdit] = useState("");
     const [showAdminPasswordEdit, setShowAdminPasswordEdit] = useState(false);
+    const [isVerifyingUpdate, setIsVerifyingUpdate] = useState(false);
 
     // Delete User State
     const [deletingUser, setDeletingUser] = useState<User | null>(null);
@@ -79,9 +84,26 @@ export default function AdminUsers() {
         });
     };
 
-    const handleUpdateUser = (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleUpdateUser = (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
         if (!editingUser) return;
+
+        if (editPassword && editPassword !== confirmPassword) {
+            toast({
+                title: "Error",
+                description: "Passwords do not match",
+                variant: "destructive"
+            });
+            return;
+        }
+
+        // Open verification dialog rather than submitting immediately
+        setIsVerifyingUpdate(true);
+    };
+
+    const confirmUpdateUser = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editingUser || !adminPasswordEdit) return;
 
         const data: any = {
             name: editName,
@@ -89,7 +111,10 @@ export default function AdminUsers() {
             role: editRole,
             adminPassword: adminPasswordEdit
         };
-        if (editPassword) data.password = editPassword;
+
+        if (editPassword) {
+            data.password = editPassword;
+        }
 
         updateUser.mutate({
             id: editingUser.id,
@@ -97,10 +122,9 @@ export default function AdminUsers() {
         }, {
             onSuccess: () => {
                 setEditingUser(null);
-                setEditPassword("");
                 setAdminPasswordEdit("");
-                setShowEditPassword(false);
-                setShowAdminPasswordEdit(false);
+                setIsVerifyingUpdate(false);
+                setConfirmPassword("");
             }
         });
     };
@@ -127,7 +151,9 @@ export default function AdminUsers() {
         setEditEmail(user.email);
         setEditRole(user.role);
         setEditPassword("");
+        setConfirmPassword("");
         setAdminPasswordEdit("");
+        setIsVerifyingUpdate(false);
     };
 
     return (
@@ -309,7 +335,7 @@ export default function AdminUsers() {
                 <DialogContent className="sm:max-w-[450px] rounded-2xl">
                     <DialogHeader>
                         <DialogTitle className="font-serif">Edit User Account</DialogTitle>
-                        <CardDescription>Modify user details or reset password. Admin verification required.</CardDescription>
+                        <CardDescription>Modify user details or reset password.</CardDescription>
                     </DialogHeader>
                     <form onSubmit={handleUpdateUser} className="space-y-4 pt-4">
                         <div className="space-y-2">
@@ -359,27 +385,78 @@ export default function AdminUsers() {
                                     </button>
                                 </div>
                             </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="adminPassEdit">Admin Password Verification</Label>
-                                <div className="relative">
-                                    <Input
-                                        id="adminPassEdit"
-                                        type={showAdminPasswordEdit ? "text" : "password"}
-                                        value={adminPasswordEdit}
-                                        onChange={e => setAdminPasswordEdit(e.target.value)}
-                                        required
-                                        placeholder="Confirm your admin password"
-                                        className="rounded-xl pr-10 border-primary/20 shadow-sm"
-                                    />
-                                    <button type="button" onClick={() => setShowAdminPasswordEdit(!showAdminPasswordEdit)} className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground">
-                                        {showAdminPasswordEdit ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                    </button>
-                                </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="confirmPassword">Confirm New Password (optional)</Label>
+                            <div className="relative">
+                                <Input
+                                    id="confirmPassword"
+                                    type={showConfirmPassword ? "text" : "password"}
+                                    value={confirmPassword}
+                                    onChange={e => setConfirmPassword(e.target.value)}
+                                    className="rounded-xl pr-10"
+                                    placeholder="Leave blank to keep current"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                    className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors"
+                                >
+                                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
                             </div>
                         </div>
-                        <Button type="submit" className="w-full rounded-xl" disabled={updateUser.isPending}>
-                            Save Changes
-                        </Button>
+
+                        <div className="grid grid-cols-2 gap-3 mt-4">
+                            <Button type="button" variant="outline" onClick={() => setEditingUser(null)} className="rounded-xl">Cancel</Button>
+                            <Button type="submit" className="rounded-xl shadow-md shadow-primary/20 hover:-translate-y-0.5 transition-transform" disabled={updateUser.isPending}>
+                                Save Changes
+                            </Button>
+                        </div>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Verification Dialog */}
+            <Dialog open={isVerifyingUpdate} onOpenChange={(open) => !open && setIsVerifyingUpdate(false)}>
+                <DialogContent className="sm:max-w-[400px] rounded-2xl">
+                    <DialogHeader>
+                        <DialogTitle className="font-serif">Confirm Administrator Password</DialogTitle>
+                    </DialogHeader>
+                    <form onSubmit={confirmUpdateUser} className="space-y-4 pt-2">
+                        <p className="text-sm text-muted-foreground">
+                            You are about to update the account for <strong>{editingUser?.name}</strong>.
+                            Please enter your administrator password to confirm these changes.
+                        </p>
+                        <div className="space-y-2">
+                            <Label htmlFor="adminPasswordConfirm">Admin Password</Label>
+                            <div className="relative">
+                                <Input
+                                    id="adminPasswordConfirm"
+                                    type={showAdminPasswordEdit ? "text" : "password"}
+                                    required
+                                    value={adminPasswordEdit}
+                                    onChange={e => setAdminPasswordEdit(e.target.value)}
+                                    className="rounded-xl pr-10"
+                                    placeholder="Enter password"
+                                    autoFocus
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAdminPasswordEdit(!showAdminPasswordEdit)}
+                                    className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors"
+                                >
+                                    {showAdminPasswordEdit ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 mt-4">
+                            <Button type="button" variant="outline" onClick={() => setIsVerifyingUpdate(false)} className="rounded-xl">Cancel</Button>
+                            <Button type="submit" className="rounded-xl shadow-md shadow-primary/20 hover:-translate-y-0.5 transition-transform" disabled={updateUser.isPending}>
+                                {updateUser.isPending ? "Updating..." : "Confirm Update"}
+                            </Button>
+                        </div>
                     </form>
                 </DialogContent>
             </Dialog>
