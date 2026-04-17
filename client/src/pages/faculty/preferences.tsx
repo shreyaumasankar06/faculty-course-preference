@@ -1,11 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useCourses, useSemesters, usePrograms, useSubmitPreferences, useDeadlines, usePreferences, useElectives } from "@/hooks/use-api";
+import { useCourses, useSemesters, useSubmitPreferences, useDeadlines, usePreferences, useElectives } from "@/hooks/use-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AlertCircle, CheckCircle2, Lock, RefreshCw, Layers, ListTodo, Star } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CheckCircle2, Lock, RefreshCw, Layers, ListTodo, Star } from "lucide-react";
 import { Countdown } from "@/components/ui/countdown";
 import { useToast } from "@/hooks/use-toast";
 import type { Course } from "@shared/schema";
@@ -40,14 +43,16 @@ export default function FacultyPreferences() {
   const activeSemesters = semesters.filter(s => s.isActive);
   const activeSemesterIds = activeSemesters.map(s => s.id);
 
-  const unlockedDeadlines = deadlines.filter(d => !d.isLocked);
   const [selectedDeadlineId, setSelectedDeadlineId] = useState<string>("");
+  const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
-    if (unlockedDeadlines.length > 0 && !selectedDeadlineId) {
-      setSelectedDeadlineId(unlockedDeadlines[0].id.toString());
+    if (!selectedDeadlineId && deadlines.length > 0) {
+      const now = new Date();
+      const firstOpenDeadline = deadlines.find(d => !d.isLocked && new Date(d.deadlineTimestamp) >= now);
+      setSelectedDeadlineId((firstOpenDeadline ?? deadlines[0]).id.toString());
     }
-  }, [unlockedDeadlines, selectedDeadlineId]);
+  }, [deadlines, selectedDeadlineId]);
 
   // Preference State
   const [theoryPref1, setTheoryPref1] = useState<string>("none");
@@ -105,6 +110,15 @@ export default function FacultyPreferences() {
     });
   };
 
+  const selectedTheoryValues = [theoryPref1, theoryPref2, theoryPref3, theoryPref4];
+  const selectedLabValues = [labPref1, labPref2, labPref3];
+  const getSlotOptions = (options: Course[], currentValue: string, selectedValues: string[]) =>
+    options.filter(
+      c =>
+        c.id.toString() === currentValue ||
+        !selectedValues.includes(c.id.toString())
+    );
+
   const renderSlot = (label: string, value: string, onChange: (val: string) => void, options: Course[]) => (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-medium text-muted-foreground">{label}</span>
@@ -124,6 +138,39 @@ export default function FacultyPreferences() {
     </div>
   );
 
+  const selectedTheoryIds = selectedTheoryValues.filter(v => v !== "none").map(Number);
+  const selectedLabIds = selectedLabValues.filter(v => v !== "none").map(Number);
+  const preferredCourseIds = new Set<number>([
+    ...selectedTheoryIds,
+    ...selectedLabIds,
+    ...coursesChecklist,
+  ]);
+  const preferredElectiveIds = new Set<number>(electivesChecklist);
+
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const filteredCourseRows = useMemo(
+    () =>
+      semCourses.filter(c => {
+        if (!normalizedSearch) return true;
+        return (
+          c.courseName.toLowerCase().includes(normalizedSearch) ||
+          c.courseCode.toLowerCase().includes(normalizedSearch)
+        );
+      }),
+    [semCourses, normalizedSearch]
+  );
+  const filteredElectiveRows = useMemo(
+    () =>
+      activeElectives.filter(e => {
+        if (!normalizedSearch) return true;
+        return (
+          e.courseName.toLowerCase().includes(normalizedSearch) ||
+          e.courseCode.toLowerCase().includes(normalizedSearch)
+        );
+      }),
+    [activeElectives, normalizedSearch]
+  );
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -139,8 +186,10 @@ export default function FacultyPreferences() {
                 <SelectValue placeholder="Select Cycle" />
               </SelectTrigger>
               <SelectContent className="rounded-xl border-border/50 shadow-2xl">
-                {unlockedDeadlines.map(d => (
-                  <SelectItem key={d.id} value={d.id.toString()}>{d.name || "Global"}</SelectItem>
+                {deadlines.map(d => (
+                  <SelectItem key={d.id} value={d.id.toString()}>
+                    {d.name || "Global"} {d.isLocked ? " (Locked)" : ""}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -193,10 +242,10 @@ export default function FacultyPreferences() {
                 </div>
               </CardHeader>
               <CardContent className="p-8 space-y-6">
-                {renderSlot("Priority 1", theoryPref1, setTheoryPref1, theoryCourses)}
-                {renderSlot("Priority 2", theoryPref2, setTheoryPref2, theoryCourses)}
-                {renderSlot("Priority 3", theoryPref3, setTheoryPref3, theoryCourses)}
-                {renderSlot("Priority 4", theoryPref4, setTheoryPref4, theoryCourses)}
+                {renderSlot("Priority 1", theoryPref1, setTheoryPref1, getSlotOptions(theoryCourses, theoryPref1, selectedTheoryValues))}
+                {renderSlot("Priority 2", theoryPref2, setTheoryPref2, getSlotOptions(theoryCourses, theoryPref2, selectedTheoryValues))}
+                {renderSlot("Priority 3", theoryPref3, setTheoryPref3, getSlotOptions(theoryCourses, theoryPref3, selectedTheoryValues))}
+                {renderSlot("Priority 4", theoryPref4, setTheoryPref4, getSlotOptions(theoryCourses, theoryPref4, selectedTheoryValues))}
               </CardContent>
             </Card>
 
@@ -208,9 +257,9 @@ export default function FacultyPreferences() {
                 </div>
               </CardHeader>
               <CardContent className="p-8 space-y-6">
-                {renderSlot("Priority 1", labPref1, setLabPref1, labCourses)}
-                {renderSlot("Priority 2", labPref2, setLabPref2, labCourses)}
-                {renderSlot("Priority 3", labPref3, setLabPref3, labCourses)}
+                {renderSlot("Priority 1", labPref1, setLabPref1, getSlotOptions(labCourses, labPref1, selectedLabValues))}
+                {renderSlot("Priority 2", labPref2, setLabPref2, getSlotOptions(labCourses, labPref2, selectedLabValues))}
+                {renderSlot("Priority 3", labPref3, setLabPref3, getSlotOptions(labCourses, labPref3, selectedLabValues))}
               </CardContent>
             </Card>
           </div>
@@ -276,6 +325,95 @@ export default function FacultyPreferences() {
               </CardContent>
             </Card>
           </div>
+
+          <Card className="border-none shadow-xl rounded-3xl bg-white overflow-hidden">
+            <CardHeader className="px-8 py-6 border-b space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <CardTitle className="text-xl">Search and Review Preferred Subjects</CardTitle>
+                <Badge variant="outline" className="rounded-full">
+                  Theory/Lab: {preferredCourseIds.size} | Electives: {preferredElectiveIds.size}
+                </Badge>
+              </div>
+              <Input
+                placeholder="Search by subject name or code"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="max-w-md"
+              />
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="p-6 border-b">
+                <h4 className="font-semibold mb-3">Theory and Lab Subjects</h4>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Code</TableHead>
+                      <TableHead>Subject</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Preferred</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredCourseRows.map((course) => (
+                      <TableRow key={course.id}>
+                        <TableCell className="font-mono">{course.courseCode}</TableCell>
+                        <TableCell>{course.courseName}</TableCell>
+                        <TableCell>{course.type}</TableCell>
+                        <TableCell>
+                          {preferredCourseIds.has(course.id) ? (
+                            <Badge className="bg-emerald-600 hover:bg-emerald-600">Selected</Badge>
+                          ) : (
+                            <Badge variant="secondary">Not selected</Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {filteredCourseRows.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
+                          No matching theory/lab subjects found.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="p-6">
+                <h4 className="font-semibold mb-3">Electives</h4>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Code</TableHead>
+                      <TableHead>Elective</TableHead>
+                      <TableHead>Preferred</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredElectiveRows.map((elective) => (
+                      <TableRow key={elective.id}>
+                        <TableCell className="font-mono">{elective.courseCode}</TableCell>
+                        <TableCell>{elective.courseName}</TableCell>
+                        <TableCell>
+                          {preferredElectiveIds.has(elective.id) ? (
+                            <Badge className="bg-emerald-600 hover:bg-emerald-600">Selected</Badge>
+                          ) : (
+                            <Badge variant="secondary">Not selected</Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {filteredElectiveRows.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                          No matching electives found.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
 
           <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-full max-w-4xl px-6 z-50">
             <div className="bg-white/80 backdrop-blur-xl border border-white/20 p-4 rounded-3xl shadow-2xl flex items-center justify-between gap-6 ring-1 ring-black/5">
