@@ -2,7 +2,7 @@ import type { Express } from "express";
 import type { Server } from "http";
 import { db, pool } from "./db";
 import { storage } from "./storage";
-import { api } from "@shared/routes";
+import { api, adminCreateUserSchema, adminUpdateUserSchema } from "@shared/routes";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
@@ -235,16 +235,6 @@ export async function registerRoutes(
     res.json(semesters);
   });
 
-  app.post(api.deadlines.create.path, authenticateToken, requireAdmin, async (req, res) => {
-    try {
-      const input = api.deadlines.create.input.parse(req.body);
-      const deadline = await storage.createDeadline(input);
-      res.status(201).json(deadline);
-    } catch (err) {
-      res.status(400).json({ message: "Validation error" });
-    }
-  });
-
   app.delete(api.deadlines.delete.path, authenticateToken, requireAdmin, async (req: any, res) => {
     try {
       const { adminPassword } = api.deadlines.delete.input.parse(req.body);
@@ -262,6 +252,7 @@ export async function registerRoutes(
     }
   });
 
+  // Semesters (Remove duplicate deadline post route that was here)
   app.post(api.semesters.create.path, authenticateToken, requireAdmin, async (req, res) => {
     try {
       const input = api.semesters.create.input.parse(req.body);
@@ -499,6 +490,104 @@ export async function registerRoutes(
       res.status(201).json(deadline);
     } catch (err) {
       res.status(400).json({ message: "Validation error" });
+    }
+  });
+
+  // User Management
+  app.get(api.users.list.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const users = await storage.getUsers();
+      res.json(users);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
+  app.post(api.users.create.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const input = adminCreateUserSchema.parse(req.body);
+
+      const existingUser = await storage.getUserByEmail(input.email);
+      if (existingUser) {
+        return res.status(400).json({ message: "User with this email already exists" });
+      }
+
+      const passwordHash = await bcrypt.hash(input.password, 10);
+      const user = await storage.createUser({
+        name: input.name,
+        email: input.email,
+        role: input.role,
+        passwordHash
+      });
+
+      res.status(201).json(user);
+    } catch (err: any) {
+      let msg = err.message || "Validation error";
+      if (err instanceof z.ZodError) {
+        msg = err.errors.map(e => e.message).join(", ");
+      }
+      res.status(400).json({ message: msg });
+    }
+  });
+
+  app.patch(api.users.update.path, authenticateToken, requireAdmin, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = adminUpdateUserSchema.parse(req.body);
+
+      // Verify admin password
+      const admin = await storage.getUser(req.user.id);
+      if (!admin) return res.status(401).json({ message: "Admin not found" });
+
+      const valid = await bcrypt.compare(input.adminPassword, admin.passwordHash);
+      if (!valid) return res.status(403).json({ message: "Incorrect admin password" });
+
+      const updateData: any = { ...input };
+      delete updateData.adminPassword;
+
+      if (input.email) {
+        const existingUser = await storage.getUserByEmail(input.email);
+        if (existingUser && existingUser.id !== id) {
+          return res.status(400).json({ message: "Email is already taken by another user" });
+        }
+      }
+
+      if (input.password) {
+        updateData.passwordHash = await bcrypt.hash(input.password, 10);
+        delete updateData.password;
+      }
+
+      const user = await storage.updateUser(id, updateData);
+      res.json(user);
+    } catch (err: any) {
+      let msg = err.message || "Validation error";
+      if (err instanceof z.ZodError) {
+        msg = err.errors.map(e => e.message).join(", ");
+      }
+      res.status(400).json({ message: msg });
+    }
+  });
+
+  app.delete(api.users.delete.path, authenticateToken, requireAdmin, async (req: any, res) => {
+    try {
+      const { adminPassword } = api.users.delete.input.parse(req.body);
+      const admin = await storage.getUser(req.user.id);
+      if (!admin) return res.status(401).json({ message: "Admin not found" });
+
+      const valid = await bcrypt.compare(adminPassword, admin.passwordHash);
+      if (!valid) return res.status(403).json({ message: "Incorrect admin password" });
+
+      const id = parseInt(req.params.id);
+
+      // Prevent deleting self
+      if (id === req.user.id) {
+        return res.status(400).json({ message: "You cannot delete your own account" });
+      }
+
+      await storage.deleteUser(id);
+      res.status(204).send();
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
     }
   });
 

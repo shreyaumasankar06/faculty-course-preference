@@ -21,6 +21,17 @@ export const errorSchemas = {
   }),
 };
 
+export const adminCreateUserSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  email: z.string().email().endsWith("@psgtech.ac.in", "Email must be @psgtech.ac.in"),
+  role: z.enum(["ADMIN", "FACULTY"]),
+  password: z.string().min(6, "Password must be at least 6 characters")
+});
+
+export const adminUpdateUserSchema = adminCreateUserSchema.partial().extend({
+  adminPassword: z.string().min(1, "Admin password required for verification")
+});
+
 export const api = {
   auth: {
     login: {
@@ -251,6 +262,51 @@ export const api = {
           courseDemand: z.array(z.object({ courseCode: z.string(), demand: z.number() })),
           submissionTrends: z.array(z.object({ date: z.string(), submissions: z.number() }))
         }),
+      }
+    }
+  },
+  users: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/admin/users' as const,
+      responses: {
+        200: z.array(z.custom<User>()),
+        401: errorSchemas.unauthorized,
+        403: z.object({ message: z.string() }),
+      }
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/admin/users' as const,
+      input: adminCreateUserSchema,
+      responses: {
+        201: z.custom<User>(),
+        400: z.object({ message: z.string() }),
+        401: errorSchemas.unauthorized,
+        403: z.object({ message: z.string() }),
+      }
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/admin/users/:id' as const,
+      input: adminUpdateUserSchema,
+      responses: {
+        200: z.custom<User>(),
+        400: z.object({ message: z.string() }),
+        401: errorSchemas.unauthorized,
+        403: z.object({ message: z.string() }),
+      }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/admin/users/:id' as const,
+      input: z.object({
+        adminPassword: z.string()
+      }),
+      responses: {
+        204: z.undefined(),
+        401: errorSchemas.unauthorized,
+        403: z.object({ message: z.string() }),
       }
     }
   }

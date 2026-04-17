@@ -16,7 +16,10 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   getFacultyUsers(): Promise<User[]>;
+  getUsers(): Promise<User[]>;
   updateUserPassword(id: number, hashedPassword: string): Promise<void>;
+  updateUser(id: number, user: Partial<InsertUser>): Promise<User>;
+  deleteUser(id: number): Promise<void>;
 
   // Programs
   getPrograms(): Promise<Program[]>;
@@ -68,9 +71,18 @@ export class DatabaseStorage implements IStorage {
   async getFacultyUsers(): Promise<User[]> {
     return await db.select().from(users).where(eq(users.role, "FACULTY"));
   }
-
+  async getUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
   async updateUserPassword(id: number, hashedPassword: string): Promise<void> {
     await db.update(users).set({ passwordHash: hashedPassword }).where(eq(users.id, id));
+  }
+  async updateUser(id: number, partialUser: Partial<InsertUser>): Promise<User> {
+    const [user] = await db.update(users).set(partialUser).where(eq(users.id, id)).returning();
+    return user;
+  }
+  async deleteUser(id: number): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
   }
 
   async getPrograms(): Promise<Program[]> {

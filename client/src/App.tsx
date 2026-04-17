@@ -11,6 +11,7 @@ import Login from "@/pages/auth/login";
 import AdminDashboard from "@/pages/admin/dashboard";
 import AdminScheme from "@/pages/admin/scheme";
 import AdminDeadlines from "@/pages/admin/deadlines";
+import AdminUsers from "@/pages/admin/users";
 import FacultyDashboard from "@/pages/faculty/dashboard";
 import FacultyCourses from "@/pages/faculty/courses";
 import FacultyPreferences from "@/pages/faculty/preferences";
@@ -58,7 +59,7 @@ function Router() {
           <Redirect to="/login" />
         )}
       </Route>
-      
+
       <Route path="/login">
         {user ? <Redirect to={user.role === "ADMIN" ? "/admin" : "/faculty"} /> : <Login />}
       </Route>
@@ -72,6 +73,9 @@ function Router() {
       </Route>
       <Route path="/admin/deadlines">
         <ProtectedRoute component={AdminDeadlines} allowedRole="ADMIN" />
+      </Route>
+      <Route path="/admin/users">
+        <ProtectedRoute component={AdminUsers} allowedRole="ADMIN" />
       </Route>
 
       {/* Faculty Routes */}

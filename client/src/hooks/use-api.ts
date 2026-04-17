@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import type {
-  Program, Semester, Course, Preference, Deadline,
+  User, Program, Semester, Course, Preference, Deadline,
   InsertProgram, InsertSemester, InsertCourse, InsertPreference, InsertDeadline
 } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
@@ -64,6 +64,13 @@ export function useAdminStats() {
   return useQuery({
     queryKey: [api.dashboard.adminStats.path],
     queryFn: () => fetchApi<any>(api.dashboard.adminStats.path),
+  });
+}
+
+export function useUsers() {
+  return useQuery({
+    queryKey: [api.users.list.path],
+    queryFn: () => fetchApi<User[]>(api.users.list.path),
   });
 }
 
@@ -327,5 +334,61 @@ export function useResetPassword() {
     onError: (err) => {
       toast({ title: "Failed to reset password", description: err.message, variant: "destructive" });
     }
+  });
+}
+
+export function useCreateUser() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: any) =>
+      fetchApi<User>(api.users.create.path, {
+        method: api.users.create.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.users.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.dashboard.adminStats.path] });
+      toast({ title: "User created successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useUpdateUser() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: any }) =>
+      fetchApi<User>(buildUrl(api.users.update.path, { id }), {
+        method: api.users.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.users.list.path] });
+      toast({ title: "User updated successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to update user", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useDeleteUser() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, adminPassword }: { id: number; adminPassword: string }) =>
+      fetchApi<void>(buildUrl(api.users.delete.path, { id }), {
+        method: api.users.delete.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminPassword }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.users.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.dashboard.adminStats.path] });
+      toast({ title: "User deleted successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to delete user", description: err.message, variant: "destructive" }),
   });
 }
