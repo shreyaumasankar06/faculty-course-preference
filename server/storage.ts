@@ -16,6 +16,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   getFacultyUsers(): Promise<User[]>;
+  updateUserPassword(id: number, hashedPassword: string): Promise<void>;
 
   // Programs
   getPrograms(): Promise<Program[]>;
@@ -45,6 +46,7 @@ export interface IStorage {
   // Deadlines
   getDeadlines(): Promise<Deadline[]>;
   createDeadline(deadline: InsertDeadline): Promise<Deadline>;
+  deleteDeadline(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -65,6 +67,10 @@ export class DatabaseStorage implements IStorage {
 
   async getFacultyUsers(): Promise<User[]> {
     return await db.select().from(users).where(eq(users.role, "FACULTY"));
+  }
+
+  async updateUserPassword(id: number, hashedPassword: string): Promise<void> {
+    await db.update(users).set({ passwordHash: hashedPassword }).where(eq(users.id, id));
   }
 
   async getPrograms(): Promise<Program[]> {
@@ -121,12 +127,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createCourse(insertCourse: InsertCourse): Promise<Course> {
-    const [course] = await db.insert(courses).values(insertCourse).returning();
+    const [course] = await db.insert(courses).values(insertCourse as any).returning();
     return course;
   }
 
   async updateCourse(id: number, partialCourse: Partial<InsertCourse>): Promise<Course> {
-    const [course] = await db.update(courses).set(partialCourse).where(eq(courses.id, id)).returning();
+    const [course] = await db.update(courses).set(partialCourse as any).where(eq(courses.id, id)).returning();
     return course;
   }
 
@@ -155,6 +161,9 @@ export class DatabaseStorage implements IStorage {
   async createDeadline(insertDeadline: InsertDeadline): Promise<Deadline> {
     const [deadline] = await db.insert(deadlines).values(insertDeadline).returning();
     return deadline;
+  }
+  async deleteDeadline(id: number): Promise<void> {
+    await db.delete(deadlines).where(eq(deadlines.id, id));
   }
 }
 

@@ -1,22 +1,28 @@
 import { useState } from "react";
-import { useDeadlines, useSemesters, usePrograms, useCreateDeadline } from "@/hooks/use-api";
+import { useDeadlines, useSemesters, usePrograms, useCreateDeadline, useDeleteDeadline } from "@/hooks/use-api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CalendarClock, Plus, RefreshCw } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CalendarClock, Plus, RefreshCw, Trash2, Eye, EyeOff } from "lucide-react";
 import { format } from "date-fns";
+import { type Deadline } from "@shared/schema";
 
 export default function AdminDeadlines() {
   const { data: deadlines = [], refetch: refetchDeadlines } = useDeadlines();
   const { data: semesters = [], refetch: refetchSemesters } = useSemesters();
   const { data: programs = [], refetch: refetchPrograms } = usePrograms();
   const createDeadline = useCreateDeadline();
+  const deleteDeadline = useDeleteDeadline();
 
   const [semesterId, setSemesterId] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("23:59");
+  const [deletingDeadline, setDeletingDeadline] = useState<Deadline | null>(null);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
 
   const activeSemesters = semesters.filter(s => s.isActive);
 
@@ -25,17 +31,32 @@ export default function AdminDeadlines() {
     void Promise.all([refetchDeadlines(), refetchSemesters(), refetchPrograms()]);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleCreateDeadline = (e: React.FormEvent) => {
     e.preventDefault();
     if (!semesterId || !date) return;
-    
+
     const dateTimeString = `${date}T${time}:00`;
-    createDeadline.mutate({ 
-      semesterId: parseInt(semesterId), 
+    createDeadline.mutate({
+      semesterId: parseInt(semesterId),
       deadlineTimestamp: new Date(dateTimeString),
       isLocked: false
     }, {
       onSuccess: () => { setSemesterId(""); setDate(""); }
+    });
+  };
+
+  const handleDeleteDeadline = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deletingDeadline || !deletePassword) return;
+    deleteDeadline.mutate({
+      id: deletingDeadline.id,
+      adminPassword: deletePassword
+    }, {
+      onSuccess: () => {
+        setDeletingDeadline(null);
+        setDeletePassword("");
+        setShowDeletePassword(false);
+      }
     });
   };
 
@@ -57,7 +78,7 @@ export default function AdminDeadlines() {
             <CardDescription>Set a new timeline for an active semester.</CardDescription>
           </CardHeader>
           <CardContent className="pt-6">
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleCreateDeadline} className="space-y-5">
               <div className="space-y-2">
                 <Label>Active Semester</Label>
                 <Select value={semesterId} onValueChange={setSemesterId} required>
@@ -68,7 +89,7 @@ export default function AdminDeadlines() {
                     {activeSemesters.length === 0 && <SelectItem value="none" disabled>No active semesters</SelectItem>}
                     {activeSemesters.map(s => (
                       <SelectItem key={s.id} value={s.id.toString()}>
-                        {programs.find(p=>p.id===s.programId)?.name} - {s.name}
+                        {programs.find(p => p.id === s.programId)?.name} - {s.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -76,11 +97,11 @@ export default function AdminDeadlines() {
               </div>
               <div className="space-y-2">
                 <Label>Closing Date</Label>
-                <Input type="date" required value={date} onChange={e=>setDate(e.target.value)} className="rounded-xl border-border bg-background" />
+                <Input type="date" required value={date} onChange={e => setDate(e.target.value)} className="rounded-xl border-border bg-background" />
               </div>
               <div className="space-y-2">
                 <Label>Closing Time</Label>
-                <Input type="time" required value={time} onChange={e=>setTime(e.target.value)} className="rounded-xl border-border bg-background" />
+                <Input type="time" required value={time} onChange={e => setTime(e.target.value)} className="rounded-xl border-border bg-background" />
               </div>
               <Button type="submit" className="w-full rounded-xl mt-4 shadow-md shadow-primary/20 hover:-translate-y-0.5 transition-transform" disabled={createDeadline.isPending}>
                 Set Deadline
@@ -112,25 +133,35 @@ export default function AdminDeadlines() {
                   const isPast = new Date(d.deadlineTimestamp) < new Date();
                   const sem = semesters.find(s => s.id === d.semesterId);
                   const prog = programs.find(p => p.id === sem?.programId);
-                  
                   return (
-                    <div key={d.id} className={`p-6 flex items-center justify-between transition-colors ${isPast ? 'bg-muted/30' : 'bg-white hover:bg-secondary/20'}`}>
+                    <div key={d.id} className={`p-6 flex items-center justify-between transition-colors group ${isPast ? 'bg-muted/30' : 'bg-white hover:bg-secondary/20'}`}>
                       <div>
                         <h4 className="font-semibold text-lg">{prog?.name}</h4>
                         <p className="text-muted-foreground">{sem?.name}</p>
                       </div>
-                      <div className="text-right">
-                        <div className={`font-mono font-bold text-lg ${isPast ? 'text-muted-foreground' : 'text-primary'}`}>
-                          {format(new Date(d.deadlineTimestamp), "MMM dd, yyyy")}
+                      <div className="flex items-center gap-6">
+                        <div className="text-right">
+                          <div className={`font-mono font-bold text-lg ${isPast ? 'text-muted-foreground' : 'text-primary'}`}>
+                            {format(new Date(d.deadlineTimestamp), "MMM dd, yyyy")}
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            {format(new Date(d.deadlineTimestamp), "hh:mm a")}
+                          </div>
+                          {isPast ? (
+                            <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 bg-destructive/10 text-destructive rounded-md">CLOSED</span>
+                          ) : (
+                            <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-md">ACTIVE</span>
+                          )}
                         </div>
-                        <div className="text-sm text-muted-foreground">
-                          {format(new Date(d.deadlineTimestamp), "hh:mm a")}
-                        </div>
-                        {isPast ? (
-                          <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 bg-destructive/10 text-destructive rounded-md">CLOSED</span>
-                        ) : (
-                          <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-md">ACTIVE</span>
-                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-9 w-9 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => setDeletingDeadline(d)}
+                          title="Delete Deadline"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </div>
                   );
@@ -140,6 +171,48 @@ export default function AdminDeadlines() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={!!deletingDeadline} onOpenChange={(open) => !open && (setDeletingDeadline(null), setDeletePassword(""), setShowDeletePassword(false))}>
+        <DialogContent className="sm:max-w-[400px] rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-destructive">Delete Deadline</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleDeleteDeadline} className="space-y-4 pt-2">
+            <p className="text-sm text-muted-foreground">
+              Are you sure you want to delete this deadline? Faculty will lose the submission boundary.
+              Please enter your admin password to confirm.
+            </p>
+            <div className="space-y-2">
+              <Label>Admin Password</Label>
+              <div className="relative">
+                <Input
+                  type={showDeletePassword ? "text" : "password"}
+                  required
+                  value={deletePassword}
+                  onChange={e => setDeletePassword(e.target.value)}
+                  className="rounded-xl pr-10"
+                  placeholder="Enter password"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowDeletePassword(!showDeletePassword)}
+                  className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label={showDeletePassword ? "Hide password" : "Show password"}
+                >
+                  {showDeletePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mt-4">
+              <Button type="button" variant="outline" onClick={() => setDeletingDeadline(null)} className="rounded-xl">Cancel</Button>
+              <Button type="submit" variant="destructive" className="rounded-xl" disabled={deleteDeadline.isPending}>
+                Delete Deadline
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

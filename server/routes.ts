@@ -41,7 +41,7 @@ async function seedDatabase() {
     const programs = await storage.getPrograms();
     if (programs.length === 0) {
       const prog = await storage.createProgram({ name: "Computer Science" });
-      
+
       const sem = await storage.createSemester({
         programId: prog.id,
         name: "Fall 2026",
@@ -129,7 +129,7 @@ export async function registerRoutes(
 
       const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '12h' });
       res.cookie('token', token, { httpOnly: true, maxAge: 12 * 60 * 60 * 1000 });
-      
+
       res.json({ message: "Logged in successfully", user });
     } catch (err) {
       if (err instanceof z.ZodError) {
@@ -146,6 +146,36 @@ export async function registerRoutes(
 
   app.get(api.auth.me.path, authenticateToken, (req: any, res) => {
     res.json(req.user);
+  });
+
+  app.post(api.auth.verifyPassword.path, authenticateToken, async (req: any, res) => {
+    try {
+      const { password } = api.auth.verifyPassword.input.parse(req.body);
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(401).json({ message: "User not found" });
+
+      const valid = await bcrypt.compare(password, user.passwordHash);
+      res.json({ valid });
+    } catch (err) {
+      res.status(400).json({ message: "Invalid input" });
+    }
+  });
+
+  app.post(api.auth.resetPassword.path, authenticateToken, async (req: any, res) => {
+    try {
+      const { currentPassword, newPassword } = api.auth.resetPassword.input.parse(req.body);
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(401).json({ message: "User not found" });
+
+      const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!valid) return res.status(400).json({ message: "Incorrect current password" });
+
+      const hashed = await bcrypt.hash(newPassword, 10);
+      await storage.updateUserPassword(user.id, hashed);
+      res.json({ message: "Password reset successful" });
+    } catch (err) {
+      res.status(400).json({ message: "Validation error" });
+    }
   });
 
   // Programs
@@ -179,8 +209,15 @@ export async function registerRoutes(
     }
   });
 
-  app.delete(api.programs.delete.path, authenticateToken, requireAdmin, async (req, res) => {
+  app.delete(api.programs.delete.path, authenticateToken, requireAdmin, async (req: any, res) => {
     try {
+      const { adminPassword } = api.programs.delete.input.parse(req.body);
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(401).json({ message: "User not found" });
+
+      const valid = await bcrypt.compare(adminPassword, user.passwordHash);
+      if (!valid) return res.status(403).json({ message: "Incorrect admin password" });
+
       const id = parseInt(req.params.id);
       await storage.deleteProgram(id);
       res.status(204).send();
@@ -196,6 +233,33 @@ export async function registerRoutes(
   app.get(api.semesters.list.path, authenticateToken, async (req, res) => {
     const semesters = await storage.getSemesters();
     res.json(semesters);
+  });
+
+  app.post(api.deadlines.create.path, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const input = api.deadlines.create.input.parse(req.body);
+      const deadline = await storage.createDeadline(input);
+      res.status(201).json(deadline);
+    } catch (err) {
+      res.status(400).json({ message: "Validation error" });
+    }
+  });
+
+  app.delete(api.deadlines.delete.path, authenticateToken, requireAdmin, async (req: any, res) => {
+    try {
+      const { adminPassword } = api.deadlines.delete.input.parse(req.body);
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(401).json({ message: "User not found" });
+
+      const valid = await bcrypt.compare(adminPassword, user.passwordHash);
+      if (!valid) return res.status(403).json({ message: "Incorrect admin password" });
+
+      const id = parseInt(req.params.id);
+      await storage.deleteDeadline(id);
+      res.status(204).send();
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
   });
 
   app.post(api.semesters.create.path, authenticateToken, requireAdmin, async (req, res) => {
@@ -223,8 +287,15 @@ export async function registerRoutes(
     }
   });
 
-  app.delete(api.semesters.delete.path, authenticateToken, requireAdmin, async (req, res) => {
+  app.delete(api.semesters.delete.path, authenticateToken, requireAdmin, async (req: any, res) => {
     try {
+      const { adminPassword } = api.semesters.delete.input.parse(req.body);
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(401).json({ message: "User not found" });
+
+      const valid = await bcrypt.compare(adminPassword, user.passwordHash);
+      if (!valid) return res.status(403).json({ message: "Incorrect admin password" });
+
       const id = parseInt(req.params.id);
       await storage.deleteSemester(id);
       res.status(204).send();
@@ -262,7 +333,7 @@ export async function registerRoutes(
       // 1. Sanitize Input (Auto-fix)
       courseCode = courseCode?.trim().toUpperCase();
       courseName = courseName?.trim();
-      
+
       if (type) {
         type = type.trim().toLowerCase();
         if (type === "lab") type = "Lab";
@@ -362,8 +433,15 @@ export async function registerRoutes(
     }
   });
 
-  app.delete(api.courses.delete.path, authenticateToken, requireAdmin, async (req, res) => {
+  app.delete(api.courses.delete.path, authenticateToken, requireAdmin, async (req: any, res) => {
     try {
+      const { adminPassword } = api.courses.delete.input.parse(req.body);
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(401).json({ message: "User not found" });
+
+      const valid = await bcrypt.compare(adminPassword, user.passwordHash);
+      if (!valid) return res.status(403).json({ message: "Incorrect admin password" });
+
       const id = parseInt(req.params.id);
       await storage.deleteCourse(id);
       res.status(204).send();
@@ -387,11 +465,11 @@ export async function registerRoutes(
   app.post(api.preferences.create.path, authenticateToken, async (req: any, res) => {
     try {
       const input = api.preferences.create.input.parse(req.body);
-      
+
       // Check deadline
       const deadlines = await storage.getDeadlines();
       const activeDeadline = deadlines.find(d => d.semesterId === input.semesterId);
-      
+
       if (activeDeadline && new Date() > new Date(activeDeadline.deadlineTimestamp) || activeDeadline?.isLocked) {
         return res.status(400).json({ message: "Deadline has passed or submissions are locked" });
       }
@@ -448,7 +526,7 @@ export async function registerRoutes(
       date: t.date,
       submissions: Math.max(0, Math.trunc(Number(t.submissions))),
     }));
-    
+
     // Course demand:
     // Count how many distinct faculty chose each course across all preference submissions.
     // (Unnest both theory_course_ids and lab_course_ids)

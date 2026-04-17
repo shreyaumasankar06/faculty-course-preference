@@ -75,15 +75,25 @@ export const auditLogs = pgTable("audit_logs", {
 
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertProgramSchema = createInsertSchema(programs).omit({ id: true });
-export const insertSemesterSchema = createInsertSchema(semesters).omit({ id: true });
+export const insertSemesterSchema = createInsertSchema(semesters)
+  .omit({ id: true })
+  .extend({
+    programId: z.coerce.number(),
+    odd_or_even: z.coerce.number().optional()
+  });
 export const insertCourseSchema = createInsertSchema(courses)
   .omit({ id: true })
   .extend({
-    programId: z.number().optional()
+    programId: z.number().optional(),
+    credits: z.number().min(0, "Credits cannot be negative").max(4, "Credits cannot be more than 4")
   });
 export const insertPreviousAllocationSchema = createInsertSchema(previousAllocations).omit({ id: true });
 export const insertPreferenceSchema = createInsertSchema(preferences).omit({ id: true, submittedAt: true, updatedAt: true });
-export const insertDeadlineSchema = createInsertSchema(deadlines).omit({ id: true });
+export const insertDeadlineSchema = createInsertSchema(deadlines)
+  .omit({ id: true })
+  .extend({
+    deadlineTimestamp: z.coerce.date()
+  });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, timestamp: true });
 

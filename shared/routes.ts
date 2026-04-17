@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { 
-  insertUserSchema, insertProgramSchema, insertSemesterSchema, 
+import {
+  insertUserSchema, insertProgramSchema, insertSemesterSchema,
   insertCourseSchema, insertPreferenceSchema, insertDeadlineSchema,
   type User, type Program, type Semester, type Course, type Preference, type Deadline
 } from './schema';
@@ -49,6 +49,30 @@ export const api = {
         200: z.custom<User>(),
         401: errorSchemas.unauthorized,
       }
+    },
+    verifyPassword: {
+      method: 'POST' as const,
+      path: '/api/auth/verify-password' as const,
+      input: z.object({
+        password: z.string()
+      }),
+      responses: {
+        200: z.object({ valid: z.boolean() }),
+        401: errorSchemas.unauthorized,
+      }
+    },
+    resetPassword: {
+      method: 'POST' as const,
+      path: '/api/auth/reset-password' as const,
+      input: z.object({
+        currentPassword: z.string(),
+        newPassword: z.string().min(6)
+      }),
+      responses: {
+        200: z.object({ message: z.string() }),
+        400: z.object({ message: z.string() }),
+        401: errorSchemas.unauthorized,
+      }
     }
   },
   programs: {
@@ -78,8 +102,13 @@ export const api = {
     delete: {
       method: 'DELETE' as const,
       path: '/api/programs/:id' as const,
+      input: z.object({
+        adminPassword: z.string()
+      }),
       responses: {
         204: z.undefined(),
+        401: errorSchemas.unauthorized,
+        403: z.object({ message: z.string() }),
       }
     }
   },
@@ -110,8 +139,13 @@ export const api = {
     delete: {
       method: 'DELETE' as const,
       path: '/api/semesters/:id' as const,
+      input: z.object({
+        adminPassword: z.string()
+      }),
       responses: {
         204: z.undefined(),
+        401: errorSchemas.unauthorized,
+        403: z.object({ message: z.string() }),
       }
     },
     toggleType: {
@@ -149,8 +183,13 @@ export const api = {
     delete: {
       method: 'DELETE' as const,
       path: '/api/courses/:id' as const,
+      input: z.object({
+        adminPassword: z.string()
+      }),
       responses: {
         204: z.undefined(),
+        401: errorSchemas.unauthorized,
+        403: z.object({ message: z.string() }),
       }
     }
   },
@@ -185,6 +224,18 @@ export const api = {
       input: insertDeadlineSchema,
       responses: {
         201: z.custom<Deadline>(),
+      }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/deadlines/:id' as const,
+      input: z.object({
+        adminPassword: z.string()
+      }),
+      responses: {
+        204: z.undefined(),
+        401: errorSchemas.unauthorized,
+        403: z.object({ message: z.string() }),
       }
     }
   },

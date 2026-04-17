@@ -4,9 +4,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, BookMarked, RefreshCw } from "lucide-react";
+import { Search, BookMarked, RefreshCw, FileText, ExternalLink, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/lib/supabase";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export default function FacultyCourses() {
   const { data: courses = [], refetch: refetchCourses, isRefetching: isRefetchingCourses } = useCourses();
@@ -39,10 +41,17 @@ export default function FacultyCourses() {
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("ALL");
   const [filterProg, setFilterProg] = useState("ALL");
+  const [selectedCourse, setSelectedCourse] = useState<any>(null);
+
+  const getPublicUrl = (path: string | null) => {
+    if (!path) return "";
+    const { data } = supabase.storage.from('course-pdfs').getPublicUrl(path);
+    return data.publicUrl;
+  };
 
   const filteredCourses = courses.filter(c => {
-    const matchSearch = c.courseCode.toLowerCase().includes(search.toLowerCase()) || 
-                        c.courseName.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = c.courseCode.toLowerCase().includes(search.toLowerCase()) ||
+      c.courseName.toLowerCase().includes(search.toLowerCase());
     const matchType = filterType === "ALL" || c.type === filterType;
     const matchProg = filterProg === "ALL" || c.programId.toString() === filterProg;
     return matchSearch && matchType && matchProg;
@@ -60,8 +69,8 @@ export default function FacultyCourses() {
           <div className="flex flex-col md:flex-row gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
-              <Input 
-                placeholder="Search by code or name..." 
+              <Input
+                placeholder="Search by code or name..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="pl-10 h-11 rounded-xl bg-secondary/30 border-border/50"
@@ -88,8 +97,8 @@ export default function FacultyCourses() {
                 ))}
               </SelectContent>
             </Select>
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               size="icon"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -129,6 +138,59 @@ export default function FacultyCourses() {
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mt-4">
                     <BookMarked className="h-4 w-4" />
                     <span>{prog?.name} • {sem?.name}</span>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-border/50 flex gap-2">
+                    {c.syllabusPath ? (
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="flex-1 gap-2 rounded-xl border-primary/20 hover:bg-primary/5 hover:text-primary transition-all"
+                            onClick={() => setSelectedCourse(c)}
+                          >
+                            <FileText className="h-4 w-4" /> View Syllabus
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-[800px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
+                          <DialogHeader className="p-6 border-b bg-card">
+                            <div className="flex justify-between items-center">
+                              <DialogTitle className="font-serif text-xl">
+                                {c.courseCode}: {c.courseName} - Syllabus
+                              </DialogTitle>
+                              <div className="flex gap-2 mr-8">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="gap-2 rounded-lg"
+                                  onClick={() => window.open(getPublicUrl(c.syllabusPath), '_blank')}
+                                >
+                                  <ExternalLink className="h-4 w-4" /> Open New Tab
+                                </Button>
+                                <a
+                                  href={getPublicUrl(c.syllabusPath)}
+                                  download={`${c.courseCode}_Syllabus.pdf`}
+                                  className="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 gap-2 transition-colors"
+                                >
+                                  <Download className="h-4 w-4" /> Download
+                                </a>
+                              </div>
+                            </div>
+                          </DialogHeader>
+                          <div className="flex-1 bg-muted/30">
+                            <iframe
+                              src={getPublicUrl(c.syllabusPath)}
+                              className="w-full h-full border-none"
+                              title={`${c.courseName} Syllabus`}
+                            />
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                    ) : (
+                      <Button variant="outline" disabled className="flex-1 gap-2 rounded-xl opacity-50 cursor-not-allowed">
+                        <FileText className="h-4 w-4" /> No Syllabus
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

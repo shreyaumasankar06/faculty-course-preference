@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
-import type { 
-  Program, Semester, Course, Preference, Deadline, 
-  InsertProgram, InsertSemester, InsertCourse, InsertPreference, InsertDeadline 
+import type {
+  Program, Semester, Course, Preference, Deadline,
+  InsertProgram, InsertSemester, InsertCourse, InsertPreference, InsertDeadline
 } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
@@ -72,7 +72,7 @@ export function useCreateProgram() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (data: InsertProgram) => 
+    mutationFn: (data: InsertProgram) =>
       fetchApi<Program>(api.programs.create.path, {
         method: api.programs.create.method,
         headers: { "Content-Type": "application/json" },
@@ -90,7 +90,7 @@ export function useCreateSemester() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (data: InsertSemester) => 
+    mutationFn: (data: InsertSemester) =>
       fetchApi<Semester>(api.semesters.create.path, {
         method: api.semesters.create.method,
         headers: { "Content-Type": "application/json" },
@@ -108,7 +108,7 @@ export function useCreateCourse() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (data: InsertCourse) => 
+    mutationFn: (data: InsertCourse) =>
       fetchApi<Course>(api.courses.create.path, {
         method: api.courses.create.method,
         headers: { "Content-Type": "application/json" },
@@ -126,7 +126,7 @@ export function useSubmitPreferences() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (data: InsertPreference) => 
+    mutationFn: (data: InsertPreference) =>
       fetchApi<Preference>(api.preferences.create.path, {
         method: api.preferences.create.method,
         headers: { "Content-Type": "application/json" },
@@ -145,7 +145,7 @@ export function useCreateDeadline() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (data: InsertDeadline) => 
+    mutationFn: (data: InsertDeadline) =>
       fetchApi<Deadline>(api.deadlines.create.path, {
         method: api.deadlines.create.method,
         headers: { "Content-Type": "application/json" },
@@ -159,11 +159,29 @@ export function useCreateDeadline() {
   });
 }
 
+export function useDeleteDeadline() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, adminPassword }: { id: number; adminPassword: string }) =>
+      fetchApi<void>(buildUrl(api.deadlines.delete.path, { id }), {
+        method: api.deadlines.delete.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminPassword }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.deadlines.list.path] });
+      toast({ title: "Deadline deleted successfully" });
+    },
+    onError: (err) => toast({ title: "Failed to delete deadline", description: err.message, variant: "destructive" }),
+  });
+}
+
 export function useUpdateCourse() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<InsertCourse> }) => 
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertCourse> }) =>
       fetchApi<Course>(buildUrl(api.courses.update.path, { id }), {
         method: api.courses.update.method,
         headers: { "Content-Type": "application/json" },
@@ -181,9 +199,11 @@ export function useDeleteCourse() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (id: number) => 
+    mutationFn: ({ id, adminPassword }: { id: number; adminPassword: string }) =>
       fetchApi<void>(buildUrl(api.courses.delete.path, { id }), {
         method: api.courses.delete.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminPassword }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.courses.list.path] });
@@ -197,7 +217,7 @@ export function useUpdateSemester() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<InsertSemester> }) => 
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertSemester> }) =>
       fetchApi<Semester>(buildUrl(api.semesters.update.path, { id }), {
         method: api.semesters.update.method,
         headers: { "Content-Type": "application/json" },
@@ -215,9 +235,11 @@ export function useDeleteSemester() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (id: number) => 
+    mutationFn: ({ id, adminPassword }: { id: number; adminPassword: string }) =>
       fetchApi<void>(buildUrl(api.semesters.delete.path, { id }), {
         method: api.semesters.delete.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminPassword }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.semesters.list.path] });
@@ -231,7 +253,7 @@ export function useUpdateProgram() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<InsertProgram> }) => 
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertProgram> }) =>
       fetchApi<Program>(buildUrl(api.programs.update.path, { id }), {
         method: api.programs.update.method,
         headers: { "Content-Type": "application/json" },
@@ -249,9 +271,11 @@ export function useDeleteProgram() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (id: number) => 
+    mutationFn: ({ id, adminPassword }: { id: number; adminPassword: string }) =>
       fetchApi<void>(buildUrl(api.programs.delete.path, { id }), {
         method: api.programs.delete.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminPassword }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.programs.list.path] });
@@ -265,7 +289,7 @@ export function useToggleSemesters() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationFn: (type: "odd" | "even") => 
+    mutationFn: (type: "odd" | "even") =>
       fetchApi<void>(buildUrl(api.semesters.toggleType.path, { type }), {
         method: api.semesters.toggleType.method,
       }),
@@ -274,5 +298,34 @@ export function useToggleSemesters() {
       toast({ title: "Semesters updated successfully" });
     },
     onError: (err) => toast({ title: "Failed to toggle semesters", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useVerifyPassword() {
+  return useMutation({
+    mutationFn: (data: { password: string }) =>
+      fetchApi<{ valid: boolean }>(api.auth.verifyPassword.path, {
+        method: api.auth.verifyPassword.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+  });
+}
+
+export function useResetPassword() {
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: any) =>
+      fetchApi<{ message: string }>(api.auth.resetPassword.path, {
+        method: api.auth.resetPassword.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (data) => {
+      toast({ title: "Success", description: data.message });
+    },
+    onError: (err) => {
+      toast({ title: "Failed to reset password", description: err.message, variant: "destructive" });
+    }
   });
 }
