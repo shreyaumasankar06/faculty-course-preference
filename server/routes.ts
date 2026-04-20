@@ -7,8 +7,8 @@ import { z } from "zod";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
-import { preferences, courses } from "@shared/schema";
-import { sql } from "drizzle-orm";
+import { preferences, courses, deadlines } from "@shared/schema";
+import { sql, eq } from "drizzle-orm";
 
 const JWT_SECRET = process.env.SESSION_SECRET || "your-secret-key";
 
@@ -83,6 +83,26 @@ async function seedDatabase() {
     console.error("Failed to seed database", error);
   }
 }
+async function autoLockDeadlines() {
+  try {
+    const now = new Date();
+
+    const allDeadlines = await storage.getDeadlines();
+
+    for (const d of allDeadlines) {
+      if (!d.isLocked && new Date(d.deadlineTimestamp) < now) {
+        await db
+          .update(deadlines)
+          .set({ isLocked: true })
+          .where(eq(deadlines.id, d.id));
+
+        console.log(`Locked deadline ${d.id}`);
+      }
+    }
+  } catch (err) {
+    console.error("AUTO LOCK ERROR:", err);
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
@@ -90,6 +110,7 @@ export async function registerRoutes(
 ): Promise<Server> {
   // Seed database on startup
   seedDatabase();
+  setInterval(autoLockDeadlines, 30000);
 
   app.use(cookieParser());
 
@@ -555,11 +576,12 @@ export async function registerRoutes(
     }
   });
 
-  // Deadlines
   app.get(api.deadlines.list.path, authenticateToken, async (req, res) => {
-    const deadlines = await storage.getDeadlines();
-    res.json(deadlines);
-  });
+  await autoLockDeadlines(); 
+
+  const deadlines = await storage.getDeadlines();
+  res.json(deadlines);
+});
 
   app.post(api.deadlines.create.path, authenticateToken, requireAdmin, async (req, res) => {
     try {
@@ -573,6 +595,22 @@ export async function registerRoutes(
         return res.status(400).json({ message: err.errors.map(e => e.message).join(", ") });
       }
       res.status(400).json({ message: err.message || "Validation error" });
+    }
+  });
+
+  app.patch("/api/deadlines/:id/lock", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+
+      await db
+        .update(deadlines)
+        .set({ isLocked: true })
+        .where(eq(deadlines.id, id));
+
+      res.json({ success: true });
+    } catch (err) {
+      console.error("LOCK ERROR:", err);
+      res.status(500).json({ error: "Failed to lock deadline" });
     }
   });
 
