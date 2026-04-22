@@ -60,10 +60,14 @@ export function useDeadlines() {
   });
 }
 
-export function useAdminStats() {
+export function useAdminStats(deadlineId?: string) {
+  const url = deadlineId 
+    ? `${api.dashboard.adminStats.path}?deadlineId=${deadlineId}`
+    : api.dashboard.adminStats.path;
+    
   return useQuery({
-    queryKey: [api.dashboard.adminStats.path],
-    queryFn: () => fetchApi<any>(api.dashboard.adminStats.path),
+    queryKey: [api.dashboard.adminStats.path, deadlineId],
+    queryFn: () => fetchApi<any>(url),
   });
 }
 

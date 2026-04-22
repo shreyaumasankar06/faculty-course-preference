@@ -1,0 +1,3 @@
+SESSION_SECRET=LI9RYFQ9NNZ/qu1xAqgpaL3d4sdEw6rx/jUPpfUqpOhHYE+tSU33bQsA2/gkpiMgIoLsO/Udolp+CCVngwU95Q==
+
+DATABASE_URL=postgresql://postgres:broskinammadhaa@db.epopbscxsusvabwwtufe.supabase.co:5432/postgres

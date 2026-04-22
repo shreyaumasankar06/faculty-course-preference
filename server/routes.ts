@@ -8,7 +8,7 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import { preferences, courses, deadlines } from "@shared/schema";
-import { sql, eq } from "drizzle-orm";
+import { sql, eq, and } from "drizzle-orm";
 import { Parser } from "json2csv";
 import { Request, Response } from "express";
 
@@ -826,7 +826,19 @@ export async function registerRoutes(
   // Admin Dashboard Stats
   app.get(api.dashboard.adminStats.path, authenticateToken, requireAdmin, async (req, res) => {
     const faculty = await storage.getFacultyUsers();
-    const prefs = await storage.getPreferences();
+
+    // Identify the reporting cycle (selected deadline or latest)
+    let selectedDeadline: any = undefined;
+    const { deadlineId } = req.query;
+
+    if (deadlineId) {
+      const allDeadlines = await storage.getDeadlines();
+      selectedDeadline = allDeadlines.find(d => d.id === Number(deadlineId));
+    } else {
+      selectedDeadline = (await storage.getDeadlines())[0];
+    }
+
+    const currentDeadlineId = selectedDeadline?.id || -1;
 
     // Faculty submission trends:
     // Y-axis = number of distinct faculty who submitted preferences on that day.
@@ -849,45 +861,59 @@ export async function registerRoutes(
     }));
 
     // Course demand:
-    // Count how many distinct faculty chose each course across all 7 preference slots.
+    // Count how many distinct faculty chose each course across all 7 preference slots for the selected cycle.
     const courseDemandRes = await pool.query(
       `
       WITH all_courses AS (
-        SELECT faculty_id, theory_pref_1 AS course_id FROM preferences WHERE theory_pref_1 IS NOT NULL
+        SELECT faculty_id, theory_pref_1 AS course_id FROM preferences WHERE theory_pref_1 IS NOT NULL AND deadline_id = $1
         UNION ALL
-        SELECT faculty_id, theory_pref_2 AS course_id FROM preferences WHERE theory_pref_2 IS NOT NULL
+        SELECT faculty_id, theory_pref_2 AS course_id FROM preferences WHERE theory_pref_2 IS NOT NULL AND deadline_id = $1
         UNION ALL
-        SELECT faculty_id, theory_pref_3 AS course_id FROM preferences WHERE theory_pref_3 IS NOT NULL
+        SELECT faculty_id, theory_pref_3 AS course_id FROM preferences WHERE theory_pref_3 IS NOT NULL AND deadline_id = $1
         UNION ALL
-        SELECT faculty_id, theory_pref_4 AS course_id FROM preferences WHERE theory_pref_4 IS NOT NULL
+        SELECT faculty_id, theory_pref_4 AS course_id FROM preferences WHERE theory_pref_4 IS NOT NULL AND deadline_id = $1
         UNION ALL
-        SELECT faculty_id, lab_pref_1 AS course_id FROM preferences WHERE lab_pref_1 IS NOT NULL
+        SELECT faculty_id, lab_pref_1 AS course_id FROM preferences WHERE lab_pref_1 IS NOT NULL AND deadline_id = $1
         UNION ALL
-        SELECT faculty_id, lab_pref_2 AS course_id FROM preferences WHERE lab_pref_2 IS NOT NULL
+        SELECT faculty_id, lab_pref_2 AS course_id FROM preferences WHERE lab_pref_2 IS NOT NULL AND deadline_id = $1
         UNION ALL
-        SELECT faculty_id, lab_pref_3 AS course_id FROM preferences WHERE lab_pref_3 IS NOT NULL
+        SELECT faculty_id, lab_pref_3 AS course_id FROM preferences WHERE lab_pref_3 IS NOT NULL AND deadline_id = $1
       )
       SELECT
         c.course_code AS "courseCode",
+        c.course_name AS "courseName",
         count(DISTINCT ac.faculty_id)::int AS "demand"
       FROM all_courses ac
       JOIN courses c ON c.id = ac.course_id
-      GROUP BY c.course_code
+      GROUP BY c.course_code, c.course_name
       ORDER BY demand DESC
       LIMIT 10
-      `
+      `,
+      [currentDeadlineId]
     );
 
     const courseDemand = courseDemandRes.rows.map((r: any) => ({
       courseCode: String(r.courseCode),
+      courseName: String(r.courseName),
       demand: Math.max(0, Math.trunc(Number(r.demand))),
     }));
 
-    // Calculate simple stats
+    // Calculate simple stats for the selected cycle
+    let submissionsCount = 0;
+    if (selectedDeadline) {
+      const [result] = await db
+        .select({
+          count: sql<number>`count(distinct ${preferences.facultyId})::int`
+        })
+        .from(preferences)
+        .where(eq(preferences.deadlineId, selectedDeadline.id));
+      submissionsCount = result?.count || 0;
+    }
+
     res.json({
       totalFaculty: faculty.length,
-      totalSubmissions: prefs.length,
-      pendingSubmissions: Math.max(0, faculty.length - prefs.length),
+      totalSubmissions: submissionsCount,
+      pendingSubmissions: Math.max(0, faculty.length - submissionsCount),
       courseDemand,
       submissionTrends: normalizedSubmissionTrends
     });
