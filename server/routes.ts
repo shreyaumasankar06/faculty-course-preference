@@ -9,6 +9,8 @@ import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import { preferences, courses, deadlines } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
+import { Parser } from "json2csv";
+import { Request, Response } from "express";
 
 const JWT_SECRET = process.env.SESSION_SECRET || "your-secret-key";
 
@@ -116,24 +118,28 @@ export async function registerRoutes(
 
   // Middleware to authenticate JWT
   const authenticateToken = async (req: any, res: any, next: any) => {
-    const token = req.cookies.token;
-    if (!token) return res.status(401).json({ message: "Unauthorized" });
+    try {
+      const token = req.cookies.token;
+      if (!token) return res.status(401).json({ message: "Unauthorized" });
 
-    jwt.verify(token, JWT_SECRET, async (err: any, user: any) => {
-      if (err) return res.status(401).json({ message: "Session expired or invalid" });
-      const fullUser = await storage.getUser(user.id);
+      const decoded = jwt.verify(token, JWT_SECRET) as any;
+
+      const fullUser = await storage.getUser(decoded.id);
       if (!fullUser) return res.status(401).json({ message: "User not found" });
+
       req.user = fullUser;
       next();
-    });
+    } catch (err) {
+      return res.status(401).json({ message: "Session expired or invalid" });
+    }
   };
 
-  const requireAdmin = (req: any, res: any, next: any) => {
+  function requireAdmin(req: any, res: any, next: any) {
     if (req.user?.role !== 'ADMIN') {
       return res.status(403).json({ message: "Forbidden: Admins only" });
     }
     next();
-  };
+  }
 
   app.post(api.auth.login.path, async (req, res) => {
     try {
@@ -347,6 +353,7 @@ export async function registerRoutes(
   // Courses
   app.get(api.courses.list.path, authenticateToken, async (req, res) => {
     const courses = await storage.getCourses();
+    const electives = await storage.getElectives();
     res.json(courses);
   });
 
@@ -564,7 +571,7 @@ export async function registerRoutes(
       }
 
       input.facultyId = req.user.id; // Override to logged in user
-
+      input.electivesChecklist = input.electivesChecklist || [];
       const preference = await storage.createPreference(input);
       res.status(201).json(preference);
     } catch (err: any) {
@@ -575,13 +582,117 @@ export async function registerRoutes(
       res.status(400).json({ message: err.message || "Validation error" });
     }
   });
+  app.get("/api/preferences/export", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      // 1. Check latest deadline
+      const allDeadlines = await storage.getDeadlines();
+      if (!allDeadlines.length) {
+        return res.status(400).json({ message: "No deadlines found" });
+      }
+
+      const latest = allDeadlines.sort(
+        (a, b) => new Date(b.deadlineTimestamp).getTime() - new Date(a.deadlineTimestamp).getTime()
+      )[0];
+
+      if (!latest.isLocked) {
+        return res.status(400).json({ message: "Deadline is still active" });
+      }
+
+      // 2. Fetch all data
+      const preferences = await storage.getPreferences();
+      const users = await storage.getUsers();
+      const courses = await storage.getCourses();
+      const semesters = await storage.getSemesters();
+      const electives = await storage.getElectives();
+      console.log("ALL ELECTIVES:", electives);
+      // ✅ Keep only latest preference per faculty
+      const latestPreferencesMap = new Map<number, any>();
+
+      for (const p of preferences) {
+        const existing = latestPreferencesMap.get(p.facultyId);
+        const pTime = p.submittedAt ? new Date(p.submittedAt).getTime() : 0;
+        const eTime = existing?.submittedAt ? new Date(existing.submittedAt).getTime() : 0;
+
+        if (!existing || pTime > eTime) {
+          latestPreferencesMap.set(p.facultyId, p);
+        }
+      }
+
+      const filteredPreferences = Array.from(latestPreferencesMap.values());
+
+      // 3. Filter semesters (1, 3, 5)
+      const validSemIds = semesters
+        .filter(s => s.name.includes("1") || s.name.includes("3") || s.name.includes("5"))
+        .map(s => s.id);
+
+      const getCourseName = (id: number | null) => {
+        if (!id) return "";
+        const course = courses.find(c => c.id === id && validSemIds.includes(c.semesterId));
+        return course ? course.courseName : "";
+      };
+  const getElectiveNames = (ids: any) => {
+  if (!ids) return "";
+
+  if (typeof ids === "string") {
+    try {
+      ids = JSON.parse(ids);
+    } catch {
+      return "";
+    }
+  }
+
+  if (!Array.isArray(ids)) return "";
+
+  return ids
+    .map(id => {
+      const elective = electives.find(e => e.id === Number(id)); // ✅ CORRECT TABLE
+      return elective ? elective.courseName : "";
+    })
+    .filter(Boolean)
+    .join(", ");
+};
+
+      // 4. Build CSV rows
+      const rows = filteredPreferences.map(p => {
+        console.log("SAVED ELECTIVE IDS:", p.electivesChecklist);
+        console.log("Electives raw:", p.electivesChecklist);
+        const user = users.find(u => u.id === p.facultyId);
+
+        return {
+          "Faculty Name": user?.name || "",
+          "Email": user?.email || "",
+          "Theory Pref 1": getCourseName(p.theoryPref1),
+          "Theory Pref 2": getCourseName(p.theoryPref2),
+          "Theory Pref 3": getCourseName(p.theoryPref3),
+          "Theory Pref 4": getCourseName(p.theoryPref4),
+          "Lab Pref 1": getCourseName(p.labPref1),
+          "Lab Pref 2": getCourseName(p.labPref2),
+          "Lab Pref 3": getCourseName(p.labPref3),
+          "Electives": getElectiveNames(p.electivesChecklist ?? [])
+        };
+      });
+
+      // 5. Convert to CSV
+      const parser = new Parser();
+      const csv = parser.parse(rows);
+      
+      // 6. Send file
+      res.header("Content-Type", "text/csv");
+      res.attachment("preferences.csv");
+      return res.send(csv);
+
+    } catch (err) {
+      console.error("EXPORT ERROR:", err);
+      res.status(500).json({ message: "Failed to export preferences" });
+    }
+  });
 
   app.get(api.deadlines.list.path, authenticateToken, async (req, res) => {
-  await autoLockDeadlines(); 
+    await autoLockDeadlines();
 
-  const deadlines = await storage.getDeadlines();
-  res.json(deadlines);
-});
+    const deadlines = await storage.getDeadlines();
+    res.json(deadlines);
+  });
 
   app.post(api.deadlines.create.path, authenticateToken, requireAdmin, async (req, res) => {
     try {
@@ -598,7 +709,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/deadlines/:id/lock", async (req, res) => {
+  app.patch("/api/deadlines/:id/lock", async (req: Request, res: Response) => {
     try {
       const id = Number(req.params.id);
 
@@ -784,3 +895,4 @@ export async function registerRoutes(
 
   return httpServer;
 }
+

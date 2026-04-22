@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CalendarClock, Plus, RefreshCw, Trash2, Eye, EyeOff } from "lucide-react";
 import { format } from "date-fns";
 import { type Deadline } from "@shared/schema";
+import { Download } from "lucide-react";
 
 export default function AdminDeadlines() {
   const { data: deadlines = [], refetch: refetchDeadlines } = useDeadlines();
@@ -57,7 +58,36 @@ export default function AdminDeadlines() {
       }
     });
   };
+  const handleDownload = async (deadlineId: number, deadlineName: string | null = null) => {
+    try {
+      const res = await fetch(`/api/preferences/export?deadlineId=${deadlineId}`, {
+        credentials: "include",
+      });
 
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.message || "Download failed");
+        return;
+      }
+
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      const safeName = (deadlineName || `preferences-${deadlineId}`)
+        .replace(/[^a-z0-9]/gi, "_")
+        .toLowerCase();
+      
+      a.download = `${safeName}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (err) {
+      console.error(err);
+      alert("Download failed");
+    }
+  };
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
@@ -116,7 +146,8 @@ export default function AdminDeadlines() {
                 <div className="p-8 text-center text-muted-foreground">No deadlines have been configured yet.</div>
               ) : (
                 deadlines.map(d => {
-                  const isClosed = d.isLocked;
+                  const isClosed =
+  d.isLocked || new Date(d.deadlineTimestamp) < new Date();
                   return (
                     <div key={d.id} className={`p-6 flex items-center justify-between transition-colors group ${isClosed ? 'bg-muted/30' : 'bg-white hover:bg-secondary/20'}`}>
                       <div>
@@ -124,12 +155,25 @@ export default function AdminDeadlines() {
                       </div>
                       <div className="flex items-center gap-6">
                         <div className="text-right">
-                          <div className={`font-mono font-bold text-lg ${isClosed? 'text-muted-foreground' : 'text-primary'}`}>
-                            {format(new Date(d.deadlineTimestamp), "MMM dd, yyyy")}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {format(new Date(d.deadlineTimestamp), "hh:mm a")}
-                          </div>
+                          <div className={`font-mono font-bold text-lg ${isClosed ? 'text-muted-foreground' : 'text-primary'}`}>
+  {format(new Date(d.deadlineTimestamp), "MMM dd, yyyy")}
+</div>
+
+<div className="text-xs text-muted-foreground mt-1">
+  {format(new Date(d.deadlineTimestamp), "hh:mm a")}
+</div>
+                         
+{isClosed && (
+  <Button
+    variant="ghost"
+    size="icon"
+    onClick={() => handleDownload(d.id, d.name)}
+    className="h-9 w-9 text-primary hover:text-foreground"
+    title="Download CSV"
+  >
+    <Download className="h-4 w-4" />
+  </Button>
+)}
                           {isClosed ? (
                             <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 bg-destructive/10 text-destructive rounded-md">CLOSED</span>
                           ) : (
