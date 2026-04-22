@@ -6,8 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CheckCircle2, Lock, RefreshCw, Layers, ListTodo, Star } from "lucide-react";
 import { Countdown } from "@/components/ui/countdown";
 import { useToast } from "@/hooks/use-toast";
@@ -44,7 +42,8 @@ export default function FacultyPreferences() {
   const activeSemesterIds = activeSemesters.map(s => s.id);
 
   const [selectedDeadlineId, setSelectedDeadlineId] = useState<string>("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [theorySearch, setTheorySearch] = useState<string[]>(["", "", "", ""]);
+  const [labSearch, setLabSearch] = useState<string[]>(["", "", ""]);
 
   useEffect(() => {
     if (!selectedDeadlineId && deadlines.length > 0) {
@@ -119,57 +118,66 @@ export default function FacultyPreferences() {
         !selectedValues.includes(c.id.toString())
     );
 
-  const renderSlot = (label: string, value: string, onChange: (val: string) => void, options: Course[]) => (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-muted-foreground">{label}</span>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full bg-white/50 backdrop-blur-sm border-border/50 rounded-xl focus:ring-primary/20">
-          <SelectValue placeholder="Select a course" />
-        </SelectTrigger>
-        <SelectContent className="max-h-[300px] rounded-xl shadow-2xl">
-          <SelectItem value="none" className="text-muted-foreground italic">No preference</SelectItem>
-          {options.map(c => (
-            <SelectItem key={c.id} value={c.id.toString()}>
-              {c.courseName} <span className="text-xs text-muted-foreground font-mono ml-2">({c.courseCode})</span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
+  const renderSlot = (
+    label: string,
+    value: string,
+    onChange: (val: string) => void,
+    options: Course[],
+    searchValue: string,
+    onSearchChange: (value: string) => void,
+    selectedValues: string[]
+  ) => {
+    const normalizedSearch = searchValue.trim().toLowerCase();
+    const slotOptions = getSlotOptions(options, value, selectedValues).filter(c => {
+      if (!normalizedSearch) return true;
+      return (
+        c.courseName.toLowerCase().startsWith(normalizedSearch) ||
+        c.courseCode.toLowerCase().startsWith(normalizedSearch)
+      );
+    });
+
+    return (
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium text-muted-foreground">{label}</span>
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger className="w-full bg-white/50 backdrop-blur-sm border-border/50 rounded-xl focus:ring-primary/20">
+            <SelectValue placeholder="Select a course" />
+          </SelectTrigger>
+          <SelectContent className="max-h-[300px] rounded-xl shadow-2xl">
+            <div className="px-3 py-2">
+              <Input
+                placeholder="Type to search..."
+                value={searchValue}
+                onChange={(e) => onSearchChange(e.target.value)}
+                className="w-full"
+              />
+            </div>
+            {slotOptions.length === 0 ? (
+              <div className="px-4 py-3 text-sm text-muted-foreground">No matching courses found.</div>
+            ) : (
+              slotOptions.map(c => (
+                <SelectItem key={c.id} value={c.id.toString()}>
+                  {c.courseName} <span className="text-xs text-muted-foreground font-mono ml-2">({c.courseCode})</span>
+                </SelectItem>
+              ))
+            )}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+  };
 
   const selectedTheoryIds = selectedTheoryValues.filter(v => v !== "none").map(Number);
   const selectedLabIds = selectedLabValues.filter(v => v !== "none").map(Number);
-  const preferredCourseIds = new Set<number>([
-    ...selectedTheoryIds,
-    ...selectedLabIds,
-    ...coursesChecklist,
-  ]);
-  const preferredElectiveIds = new Set<number>(electivesChecklist);
 
-  const normalizedSearch = searchTerm.trim().toLowerCase();
-  const filteredCourseRows = useMemo(
-    () =>
-      semCourses.filter(c => {
-        if (!normalizedSearch) return true;
-        return (
-          c.courseName.toLowerCase().includes(normalizedSearch) ||
-          c.courseCode.toLowerCase().includes(normalizedSearch)
-        );
-      }),
-    [semCourses, normalizedSearch]
-  );
-  const filteredElectiveRows = useMemo(
-    () =>
-      activeElectives.filter(e => {
-        if (!normalizedSearch) return true;
-        return (
-          e.courseName.toLowerCase().includes(normalizedSearch) ||
-          e.courseCode.toLowerCase().includes(normalizedSearch)
-        );
-      }),
-    [activeElectives, normalizedSearch]
-  );
+
+  const selectedCourses = semCourses.filter(c => coursesChecklist.includes(c.id));
+  const selectedElectives = activeElectives.filter(e => electivesChecklist.includes(e.id));
+  const hasSelectedPreferences =
+    selectedTheoryIds.length +
+    selectedLabIds.length +
+    coursesChecklist.length +
+    electivesChecklist.length > 0;
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -233,6 +241,7 @@ export default function FacultyPreferences() {
         </Card>
       ) : (
         <div className="space-y-8 pb-20">
+          <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <Card className="border-none shadow-2xl shadow-black/[0.03] rounded-3xl bg-white overflow-hidden">
               <CardHeader className="bg-primary/5 px-8 py-6 border-b border-primary/10">
@@ -242,10 +251,42 @@ export default function FacultyPreferences() {
                 </div>
               </CardHeader>
               <CardContent className="p-8 space-y-6">
-                {renderSlot("Priority 1", theoryPref1, setTheoryPref1, getSlotOptions(theoryCourses, theoryPref1, selectedTheoryValues))}
-                {renderSlot("Priority 2", theoryPref2, setTheoryPref2, getSlotOptions(theoryCourses, theoryPref2, selectedTheoryValues))}
-                {renderSlot("Priority 3", theoryPref3, setTheoryPref3, getSlotOptions(theoryCourses, theoryPref3, selectedTheoryValues))}
-                {renderSlot("Priority 4", theoryPref4, setTheoryPref4, getSlotOptions(theoryCourses, theoryPref4, selectedTheoryValues))}
+                {renderSlot(
+                  "Priority 1",
+                  theoryPref1,
+                  setTheoryPref1,
+                  theoryCourses,
+                  theorySearch[0],
+                  (value) => setTheorySearch(prev => prev.map((item, index) => index === 0 ? value : item)),
+                  selectedTheoryValues
+                )}
+                {renderSlot(
+                  "Priority 2",
+                  theoryPref2,
+                  setTheoryPref2,
+                  theoryCourses,
+                  theorySearch[1],
+                  (value) => setTheorySearch(prev => prev.map((item, index) => index === 1 ? value : item)),
+                  selectedTheoryValues
+                )}
+                {renderSlot(
+                  "Priority 3",
+                  theoryPref3,
+                  setTheoryPref3,
+                  theoryCourses,
+                  theorySearch[2],
+                  (value) => setTheorySearch(prev => prev.map((item, index) => index === 2 ? value : item)),
+                  selectedTheoryValues
+                )}
+                {renderSlot(
+                  "Priority 4",
+                  theoryPref4,
+                  setTheoryPref4,
+                  theoryCourses,
+                  theorySearch[3],
+                  (value) => setTheorySearch(prev => prev.map((item, index) => index === 3 ? value : item)),
+                  selectedTheoryValues
+                )}
               </CardContent>
             </Card>
 
@@ -257,179 +298,186 @@ export default function FacultyPreferences() {
                 </div>
               </CardHeader>
               <CardContent className="p-8 space-y-6">
-                {renderSlot("Priority 1", labPref1, setLabPref1, getSlotOptions(labCourses, labPref1, selectedLabValues))}
-                {renderSlot("Priority 2", labPref2, setLabPref2, getSlotOptions(labCourses, labPref2, selectedLabValues))}
-                {renderSlot("Priority 3", labPref3, setLabPref3, getSlotOptions(labCourses, labPref3, selectedLabValues))}
+                {renderSlot(
+                  "Priority 1",
+                  labPref1,
+                  setLabPref1,
+                  labCourses,
+                  labSearch[0],
+                  (value) => setLabSearch(prev => prev.map((item, index) => index === 0 ? value : item)),
+                  selectedLabValues
+                )}
+                {renderSlot(
+                  "Priority 2",
+                  labPref2,
+                  setLabPref2,
+                  labCourses,
+                  labSearch[1],
+                  (value) => setLabSearch(prev => prev.map((item, index) => index === 1 ? value : item)),
+                  selectedLabValues
+                )}
+                {renderSlot(
+                  "Priority 3",
+                  labPref3,
+                  setLabPref3,
+                  labCourses,
+                  labSearch[2],
+                  (value) => setLabSearch(prev => prev.map((item, index) => index === 2 ? value : item)),
+                  selectedLabValues
+                )}
               </CardContent>
             </Card>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <Card className="border-none shadow-xl rounded-3xl bg-white overflow-hidden">
-              <CardHeader className="px-8 py-6 border-b flex flex-row items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <ListTodo className="h-6 w-6 text-muted-foreground" />
-                  <CardTitle className="text-xl">Course Checklist</CardTitle>
-                </div>
-                <span className="text-xs font-bold text-muted-foreground bg-secondary px-3 py-1 rounded-full">
-                  {coursesChecklist.length} selected
-                </span>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="max-h-[400px] overflow-y-auto divide-y divide-border/50">
-                  {semCourses.map(c => (
-                    <label key={c.id} className="group p-5 flex items-start gap-4 hover:bg-secondary/20 cursor-pointer transition-colors">
-                      <Checkbox
-                        className="mt-1 ring-offset-background focus-visible:ring-2 focus-visible:ring-primary"
-                        checked={coursesChecklist.includes(c.id)}
-                        onCheckedChange={() => handleToggleChecklist(c.id, 'course')}
-                      />
-                      <div className="flex-1">
-                        <p className="font-semibold text-foreground group-hover:text-primary transition-colors">{c.courseName}</p>
-                        <p className="text-xs font-mono text-muted-foreground mt-1">{c.courseCode} • {c.type}</p>
-                      </div>
-                    </label>
-                  ))}
-                  {semCourses.length === 0 && <div className="p-10 text-center text-muted-foreground">No courses available for this semester.</div>}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-none shadow-xl rounded-3xl bg-white overflow-hidden">
-              <CardHeader className="px-8 py-6 border-b flex flex-row items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Star className="h-6 w-6 text-amber-500" />
-                  <CardTitle className="text-xl">Electives Checklist</CardTitle>
-                </div>
-                <span className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-full">
-                  {electivesChecklist.length} selected
-                </span>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="max-h-[400px] overflow-y-auto divide-y divide-border/50">
-                  {activeElectives.map(e => (
-                    <label key={e.id} className="group p-5 flex items-start gap-4 hover:bg-amber-50/30 cursor-pointer transition-colors">
-                      <Checkbox
-                        className="mt-1 data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500"
-                        checked={electivesChecklist.includes(e.id)}
-                        onCheckedChange={() => handleToggleChecklist(e.id, 'elective')}
-                      />
-                      <div className="flex-1">
-                        <p className="font-semibold text-foreground group-hover:text-amber-600 transition-colors">{e.courseName}</p>
-                        <p className="text-xs font-mono text-muted-foreground mt-1">{e.courseCode}</p>
-                      </div>
-                    </label>
-                  ))}
-                  {activeElectives.length === 0 && <div className="p-10 text-center text-muted-foreground">No active electives available.</div>}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card className="border-none shadow-xl rounded-3xl bg-white overflow-hidden">
-            <CardHeader className="px-8 py-6 border-b space-y-4">
-              <div className="flex items-center justify-between gap-4">
-                <CardTitle className="text-xl">Search and Review Preferred Subjects</CardTitle>
-                <Badge variant="outline" className="rounded-full">
-                  Theory/Lab: {preferredCourseIds.size} | Electives: {preferredElectiveIds.size}
-                </Badge>
-              </div>
-              <Input
-                placeholder="Search by subject name or code"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="max-w-md"
-              />
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="p-6 border-b">
-                <h4 className="font-semibold mb-3">Theory and Lab Subjects</h4>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Code</TableHead>
-                      <TableHead>Subject</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Preferred</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredCourseRows.map((course) => (
-                      <TableRow key={course.id}>
-                        <TableCell className="font-mono">{course.courseCode}</TableCell>
-                        <TableCell>{course.courseName}</TableCell>
-                        <TableCell>{course.type}</TableCell>
-                        <TableCell>
-                          {preferredCourseIds.has(course.id) ? (
-                            <Badge className="bg-emerald-600 hover:bg-emerald-600">Selected</Badge>
-                          ) : (
-                            <Badge variant="secondary">Not selected</Badge>
-                          )}
-                        </TableCell>
-                      </TableRow>
+              <Card className="border-none shadow-xl rounded-3xl bg-white overflow-hidden">
+                <CardHeader className="px-8 py-6 border-b flex flex-row items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <ListTodo className="h-6 w-6 text-muted-foreground" />
+                    <CardTitle className="text-xl">Course Checklist</CardTitle>
+                  </div>
+                  <span className="text-xs font-bold text-muted-foreground bg-secondary px-3 py-1 rounded-full">
+                    {coursesChecklist.length} selected
+                  </span>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="max-h-[400px] overflow-y-auto divide-y divide-border/50">
+                    {semCourses.map(c => (
+                      <label key={c.id} className="group p-5 flex items-start gap-4 hover:bg-secondary/20 cursor-pointer transition-colors">
+                        <Checkbox
+                          className="mt-1 ring-offset-background focus-visible:ring-2 focus-visible:ring-primary"
+                          checked={coursesChecklist.includes(c.id)}
+                          onCheckedChange={() => handleToggleChecklist(c.id, 'course')}
+                        />
+                        <div className="flex-1">
+                          <p className="font-semibold text-foreground group-hover:text-primary transition-colors">{c.courseName}</p>
+                          <p className="text-xs font-mono text-muted-foreground mt-1">{c.courseCode} • {c.type}</p>
+                        </div>
+                      </label>
                     ))}
-                    {filteredCourseRows.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
-                          No matching theory/lab subjects found.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-              <div className="p-6">
-                <h4 className="font-semibold mb-3">Electives</h4>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Code</TableHead>
-                      <TableHead>Elective</TableHead>
-                      <TableHead>Preferred</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredElectiveRows.map((elective) => (
-                      <TableRow key={elective.id}>
-                        <TableCell className="font-mono">{elective.courseCode}</TableCell>
-                        <TableCell>{elective.courseName}</TableCell>
-                        <TableCell>
-                          {preferredElectiveIds.has(elective.id) ? (
-                            <Badge className="bg-emerald-600 hover:bg-emerald-600">Selected</Badge>
-                          ) : (
-                            <Badge variant="secondary">Not selected</Badge>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {filteredElectiveRows.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                          No matching electives found.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+                    {semCourses.length === 0 && <div className="p-10 text-center text-muted-foreground">No courses available for this semester.</div>}
+                  </div>
+                </CardContent>
+              </Card>
 
-          <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-full max-w-4xl px-6 z-50">
-            <div className="bg-white/80 backdrop-blur-xl border border-white/20 p-4 rounded-3xl shadow-2xl flex items-center justify-between gap-6 ring-1 ring-black/5">
-              <div className="hidden sm:block pl-4">
-                <p className="text-sm font-medium text-muted-foreground">Ready to submit?</p>
-                <p className="text-xs text-muted-foreground/60">Preferences for {semDeadline?.name || "selected cycle"}</p>
-              </div>
-              <Button
-                size="lg"
-                className="rounded-2xl px-12 h-14 shadow-xl shadow-primary/25 hover:-translate-y-1 hover:shadow-2xl transition-all text-lg font-bold"
-                onClick={handleSubmit}
-                disabled={submitPrefs.isPending}
-              >
-                {submitPrefs.isPending ? "Submitting..." : "Submit My Preferences"}
-              </Button>
+              <Card className="border-none shadow-xl rounded-3xl bg-white overflow-hidden">
+                <CardHeader className="px-8 py-6 border-b flex flex-row items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Star className="h-6 w-6 text-amber-500" />
+                    <CardTitle className="text-xl">Electives Checklist</CardTitle>
+                  </div>
+                  <span className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-full">
+                    {electivesChecklist.length} selected
+                  </span>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="max-h-[400px] overflow-y-auto divide-y divide-border/50">
+                    {activeElectives.map(e => (
+                      <label key={e.id} className="group p-5 flex items-start gap-4 hover:bg-amber-50/30 cursor-pointer transition-colors">
+                        <Checkbox
+                          className="mt-1 data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500"
+                          checked={electivesChecklist.includes(e.id)}
+                          onCheckedChange={() => handleToggleChecklist(e.id, 'elective')}
+                        />
+                        <div className="flex-1">
+                          <p className="font-semibold text-foreground group-hover:text-amber-600 transition-colors">{e.courseName}</p>
+                          <p className="text-xs font-mono text-muted-foreground mt-1">{e.courseCode}</p>
+                        </div>
+                      </label>
+                    ))}
+                    {activeElectives.length === 0 && <div className="p-10 text-center text-muted-foreground">No active electives available.</div>}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
+
+            {hasSelectedPreferences ? (
+              <>
+                <Card className="border-none shadow-xl rounded-3xl bg-white overflow-hidden">
+                  <CardHeader className="px-8 py-6 border-b">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+                      <CardTitle className="text-xl">Preview Selected Courses</CardTitle>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-6 space-y-6">
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground mb-3">Selected theory preferences</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {selectedTheoryValues.map((value, index) => (
+                          <div key={`theory-${index}`} className="rounded-2xl border border-border/70 bg-slate-50 p-4">
+                            <p className="text-sm text-muted-foreground">Priority {index + 1}</p>
+                            <p className="font-semibold text-foreground mt-1">
+                              {value === 'none' ? 'No preference' : theoryCourses.find(c => c.id === Number(value))?.courseName || 'Selected course'}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground mb-3">Selected lab preferences</p>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        {selectedLabValues.map((value, index) => (
+                          <div key={`lab-${index}`} className="rounded-2xl border border-border/70 bg-slate-50 p-4">
+                            <p className="text-sm text-muted-foreground">Priority {index + 1}</p>
+                            <p className="font-semibold text-foreground mt-1">
+                              {value === 'none' ? 'No preference' : labCourses.find(c => c.id === Number(value))?.courseName || 'Selected course'}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground mb-3">Checklist selections</p>
+                      <div className="grid gap-3">
+                        {selectedCourses.map(course => (
+                          <div key={course.id} className="rounded-2xl border border-border/70 bg-white p-4 shadow-sm">
+                            <p className="font-semibold text-foreground">{course.courseName}</p>
+                            <p className="text-xs font-mono text-muted-foreground">{course.courseCode} • {course.type}</p>
+                          </div>
+                        ))}
+                        {selectedCourses.length === 0 && (
+                          <p className="text-sm text-muted-foreground">No courses selected from the checklist.</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground mb-3">Selected electives</p>
+                      <div className="grid gap-3">
+                        {selectedElectives.map(elective => (
+                          <div key={elective.id} className="rounded-2xl border border-border/70 bg-white p-4 shadow-sm">
+                            <p className="font-semibold text-foreground">{elective.courseName}</p>
+                            <p className="text-xs font-mono text-muted-foreground">{elective.courseCode}</p>
+                          </div>
+                        ))}
+                        {selectedElectives.length === 0 && (
+                          <p className="text-sm text-muted-foreground">No electives selected from the checklist.</p>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <div className="flex justify-end">
+                  <Button
+                    size="lg"
+                    className="rounded-2xl px-12 h-14 text-lg font-bold"
+                    onClick={handleSubmit}
+                    disabled={submitPrefs.isPending}
+                  >
+                    {submitPrefs.isPending ? "Submitting..." : "Submit My Preferences"}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-3xl border border-border/70 bg-slate-50 p-8 text-center text-muted-foreground">
+                <p className="text-lg font-semibold">Choose your preferences to preview selected courses.</p>
+                <p className="mt-2">Once you make a selection, the preview and submit button will appear below.</p>
+              </div>
+            )}
           </div>
         </div>
       )}
