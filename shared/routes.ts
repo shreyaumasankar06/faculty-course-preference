@@ -293,12 +293,15 @@ export const api = {
     adminStats: {
       method: 'GET' as const,
       path: '/api/admin/stats' as const,
+      input: z.object({
+        deadlineId: z.string().optional()
+      }),
       responses: {
         200: z.object({
           totalFaculty: z.number(),
           totalSubmissions: z.number(),
           pendingSubmissions: z.number(),
-          courseDemand: z.array(z.object({ courseCode: z.string(), demand: z.number() })),
+          courseDemand: z.array(z.object({ courseCode: z.string(), courseName: z.string(), demand: z.number() })),
           submissionTrends: z.array(z.object({ date: z.string(), submissions: z.number() }))
         }),
       }
