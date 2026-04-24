@@ -14,6 +14,7 @@ export default function FacultyDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [selectedDashboardDeadlineId, setSelectedDashboardDeadlineId] = useState<string>("");
+  const [selectedProgramId, setSelectedProgramId] = useState<string>("all");
   const { data: semesters = [], refetch: refetchSemesters, isRefetching: isRefetchingSemesters } = useSemesters();
   const { data: deadlines = [], refetch: refetchDeadlines, isRefetching: isRefetchingDeadlines } = useDeadlines();
   const { data: preferences = [], refetch: refetchPreferences, isRefetching: isRefetchingPreferences } = usePreferences();
@@ -42,12 +43,15 @@ export default function FacultyDashboard() {
     }
   };
 
-  const activeSemesters = semesters.filter(s => s.isActive);
+  const allActiveSemesters = semesters.filter(s => s.isActive);
+  const activeSemesters = selectedProgramId === "all"
+    ? allActiveSemesters
+    : allActiveSemesters.filter(s => s.programId.toString() === selectedProgramId);
   // Get applicable deadlines for active semesters
   // Get applicable deadlines (global)
   const activeDeadlines = [...deadlines].sort((a, b) => new Date(a.deadlineTimestamp).getTime() - new Date(b.deadlineTimestamp).getTime());
   const trulyActiveDeadlines = activeDeadlines.filter(d => new Date(d.deadlineTimestamp) > new Date() && !d.isLocked);
-  
+
   const selectedDashboardDeadline = trulyActiveDeadlines.find(d => d.id.toString() === selectedDashboardDeadlineId);
   const myPrefs = preferences.filter(p => p.facultyId === user?.id);
 
@@ -70,7 +74,24 @@ export default function FacultyDashboard() {
               <BookOpen className="h-6 w-6 text-primary" />
             </div>
             <h3 className="text-xl font-serif font-bold mb-2">Active Semesters</h3>
-            <p className="text-muted-foreground mb-6">The administration has opened these sessions for preference submission.</p>
+            <p className="text-muted-foreground mb-4">The administration has opened these sessions for preference submission.</p>
+
+            <div className="mb-6 space-y-2">
+              <span className="text-xs font-bold text-primary uppercase tracking-wider ml-1">Filter by Program</span>
+              <Select value={selectedProgramId} onValueChange={setSelectedProgramId}>
+                <SelectTrigger className="h-11 rounded-xl bg-white shadow-sm border-border/50 font-medium hover:bg-secondary/50 transition-colors">
+                  <SelectValue placeholder="All Programs" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-border/50 shadow-2xl">
+                  <SelectItem value="all">All Programs</SelectItem>
+                  {programs.map(p => (
+                    <SelectItem key={p.id} value={p.id.toString()}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="space-y-3">
               {activeSemesters.length === 0 ? (
@@ -78,18 +99,12 @@ export default function FacultyDashboard() {
               ) : (
                 activeSemesters.map(s => {
                   const prog = programs.find(p => p.id === s.programId);
-                  const isSubmitted = myPrefs.some(p => p.semesterId === s.id);
                   return (
                     <div key={s.id} className="p-4 border rounded-xl flex items-center justify-between bg-white">
                       <div>
                         <p className="font-semibold text-foreground">{prog?.name}</p>
                         <p className="text-sm text-muted-foreground">{s.name}</p>
                       </div>
-                      {isSubmitted ? (
-                        <CheckCircle2 className="h-6 w-6 text-emerald-500" />
-                      ) : (
-                        <AlertCircle className="h-6 w-6 text-amber-500" />
-                      )}
                     </div>
                   )
                 })
@@ -139,9 +154,9 @@ export default function FacultyDashboard() {
               </Select>
             </div>
 
-            {activeSemesters.length > 0 ? (
+            {allActiveSemesters.length > 0 ? (
               <div className="bg-secondary/30 p-6 rounded-xl border border-border/50 text-center space-y-4">
-                {myPrefs.length >= activeSemesters.length ? (
+                {myPrefs.length >= allActiveSemesters.length ? (
                   <>
                     <div className="mx-auto w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
                       <CheckCircle2 className="h-8 w-8 text-emerald-600" />

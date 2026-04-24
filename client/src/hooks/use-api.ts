@@ -2,7 +2,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import type {
   User, Program, Semester, Course, Preference, Deadline, Elective,
-  InsertProgram, InsertSemester, InsertCourse, InsertPreference, InsertDeadline, InsertElective
+  InsertProgram, InsertSemester, InsertCourse, InsertPreference, InsertDeadline, InsertElective,
+  EmailSender, InsertEmailSender, EmailSettings, InsertEmailSettings,
+  PreviousAllocation, InsertPreviousAllocation
 } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
@@ -61,10 +63,10 @@ export function useDeadlines() {
 }
 
 export function useAdminStats(deadlineId?: string) {
-  const url = deadlineId 
+  const url = deadlineId
     ? `${api.dashboard.adminStats.path}?deadlineId=${deadlineId}`
     : api.dashboard.adminStats.path;
-    
+
   return useQuery({
     queryKey: [api.dashboard.adminStats.path, deadlineId],
     queryFn: () => fetchApi<any>(url),
@@ -469,5 +471,180 @@ export function useToggleElective() {
       toast({ title: data.isActive ? "Elective Activated" : "Elective Deactivated" });
     },
     onError: (err) => toast({ title: "Failed to toggle status", description: err.message, variant: "destructive" }),
+  });
+}
+
+// Email Notifications
+export function useEmailSenders() {
+  return useQuery({
+    queryKey: ["/api/email-senders"],
+    queryFn: () => fetchApi<EmailSender[]>("/api/email-senders"),
+  });
+}
+
+export function useCreateEmailSender() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: InsertEmailSender) =>
+      fetchApi<EmailSender>("/api/email-senders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/email-senders"] });
+      toast({ title: "Sender added successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useUpdateEmailSender() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertEmailSender> }) =>
+      fetchApi<EmailSender>(`/api/email-senders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/email-senders"] });
+      toast({ title: "Sender updated successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useDeleteEmailSender() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (id: number) =>
+      fetchApi<void>(`/api/email-senders/${id}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/email-senders"] });
+      toast({ title: "Sender deleted successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useEmailSettings() {
+  return useQuery({
+    queryKey: ["/api/email-settings"],
+    queryFn: () => fetchApi<EmailSettings[]>("/api/email-settings"),
+  });
+}
+
+export function useUpdateEmailSetting() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: { key: string; value: string }) =>
+      fetchApi<EmailSettings>("/api/email-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/email-settings"] });
+      toast({ title: "Settings updated successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useRecipients() {
+  return useQuery({
+    queryKey: ["/api/recipients"],
+    queryFn: () => fetchApi<User[]>("/api/recipients"),
+  });
+}
+
+export function useSendEmail() {
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: { senderId: number; recipientIds: number[]; subject: string; body: string }) =>
+      fetchApi<{ success: boolean; message: string }>("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (data) => {
+      toast({ title: "Success", description: data.message });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+// Previous Allocations
+export function usePreviousAllocations(params: { facultyId?: number; courseId?: number; electiveId?: number } = {}) {
+  const queryParams = new URLSearchParams();
+  if (params.facultyId) queryParams.append("facultyId", params.facultyId.toString());
+  if (params.courseId) queryParams.append("courseId", params.courseId.toString());
+  if (params.electiveId) queryParams.append("electiveId", params.electiveId.toString());
+
+  const url = `/api/previous-allocations${queryParams.toString() ? `?${queryParams.toString()}` : ""}`;
+
+  return useQuery({
+    queryKey: ["/api/previous-allocations", params],
+    queryFn: () => fetchApi<PreviousAllocation[]>(url),
+  });
+}
+
+export function useCreatePreviousAllocation() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (data: InsertPreviousAllocation) =>
+      fetchApi<PreviousAllocation>("/api/previous-allocations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/previous-allocations"] });
+      toast({ title: "Allocation added successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useUpdatePreviousAllocation() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<InsertPreviousAllocation> }) =>
+      fetchApi<PreviousAllocation>(`/api/previous-allocations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/previous-allocations"] });
+      toast({ title: "Allocation updated successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+}
+
+export function useDeletePreviousAllocation() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: (id: number) =>
+      fetchApi<void>(`/api/previous-allocations/${id}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/previous-allocations"] });
+      toast({ title: "Allocation deleted successfully" });
+    },
+    onError: (err) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 }

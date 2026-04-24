@@ -7,10 +7,11 @@ import { z } from "zod";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
-import { preferences, courses, deadlines } from "@shared/schema";
-import { sql, eq, and } from "drizzle-orm";
+import { preferences, courses, deadlines, emailSenders, emailSettings, insertEmailSenderSchema, insertPreviousAllocationSchema } from "@shared/schema";
+import { sql, eq, and, inArray } from "drizzle-orm";
 import { Parser } from "json2csv";
 import { Request, Response } from "express";
+import { sendEmail } from "./email";
 
 const JWT_SECRET = process.env.SESSION_SECRET || "your-secret-key";
 
@@ -630,27 +631,27 @@ export async function registerRoutes(
         const course = courses.find(c => c.id === id && validSemIds.includes(c.semesterId));
         return course ? course.courseName : "";
       };
-  const getElectiveNames = (ids: any) => {
-  if (!ids) return "";
+      const getElectiveNames = (ids: any) => {
+        if (!ids) return "";
 
-  if (typeof ids === "string") {
-    try {
-      ids = JSON.parse(ids);
-    } catch {
-      return "";
-    }
-  }
+        if (typeof ids === "string") {
+          try {
+            ids = JSON.parse(ids);
+          } catch {
+            return "";
+          }
+        }
 
-  if (!Array.isArray(ids)) return "";
+        if (!Array.isArray(ids)) return "";
 
-  return ids
-    .map(id => {
-      const elective = electives.find(e => e.id === Number(id)); // ✅ CORRECT TABLE
-      return elective ? elective.courseName : "";
-    })
-    .filter(Boolean)
-    .join(", ");
-};
+        return ids
+          .map(id => {
+            const elective = electives.find(e => e.id === Number(id)); // ✅ CORRECT TABLE
+            return elective ? elective.courseName : "";
+          })
+          .filter(Boolean)
+          .join(", ");
+      };
 
       // 4. Build CSV rows
       const rows = filteredPreferences.map(p => {
@@ -675,7 +676,7 @@ export async function registerRoutes(
       // 5. Convert to CSV
       const parser = new Parser();
       const csv = parser.parse(rows);
-      
+
       // 6. Send file
       res.header("Content-Type", "text/csv");
       res.attachment("preferences.csv");
@@ -917,6 +918,159 @@ export async function registerRoutes(
       courseDemand,
       submissionTrends: normalizedSubmissionTrends
     });
+  });
+
+  // Email Notifications Routes
+  app.get("/api/email-senders", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const senders = await storage.getEmailSenders();
+      res.json(senders);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/email-senders", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const input = insertEmailSenderSchema.parse(req.body);
+      const sender = await storage.createEmailSender(input);
+      res.status(201).json(sender);
+    } catch (err: any) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors.map(e => e.message).join(", ") });
+      }
+      res.status(400).json({ message: err.message || "Validation error" });
+    }
+  });
+
+  app.patch("/api/email-senders/:id", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const input = insertEmailSenderSchema.partial().parse(req.body);
+      const sender = await storage.updateEmailSender(id, input);
+      res.json(sender);
+    } catch (err: any) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors.map(e => e.message).join(", ") });
+      }
+      res.status(400).json({ message: err.message || "Validation error" });
+    }
+  });
+
+  app.delete("/api/email-senders/:id", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteEmailSender(id);
+      res.status(204).send();
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/email-settings", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const settings = await storage.getEmailSettings();
+      res.json(settings);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
+  app.patch("/api/email-settings", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const { key, value } = req.body;
+      if (!key || !value) return res.status(400).json({ message: "Key and value are required" });
+      const setting = await storage.updateEmailSetting(key, value);
+      res.json(setting);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/recipients", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const users = await storage.getUsers();
+      res.json(users);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/send-email", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const { senderId, recipientIds, subject, body } = req.body;
+      if (!senderId || !recipientIds || !subject || !body) {
+        return res.status(400).json({ message: "All fields are required" });
+      }
+
+      const senders = await storage.getEmailSenders();
+      const sender = senders.find(s => s.id === senderId);
+      if (!sender) return res.status(404).json({ message: "Sender not found" });
+
+      const allUsers = await storage.getUsers();
+      const selectedRecipients = allUsers.filter(u => recipientIds.includes(u.id));
+      const emails = selectedRecipients.map(u => u.email);
+
+      if (emails.length === 0) return res.status(400).json({ message: "No recipients selected" });
+
+      await sendEmail({
+        from: sender.email,
+        to: emails,
+        subject,
+        body,
+        appPassword: sender.appPassword
+      });
+
+      res.json({ success: true, message: "Emails sent successfully" });
+    } catch (err: any) {
+      console.error("SEND EMAIL ERROR:", err);
+      res.status(500).json({ message: err.message || "Failed to send emails" });
+    }
+  });
+
+  // Previous Allocations
+  app.get("/api/previous-allocations", authenticateToken, async (req, res) => {
+    try {
+      const facultyId = req.query.facultyId ? parseInt(req.query.facultyId as string) : undefined;
+      const courseId = req.query.courseId ? parseInt(req.query.courseId as string) : undefined;
+      const electiveId = req.query.electiveId ? parseInt(req.query.electiveId as string) : undefined;
+
+      const allocations = await storage.getPreviousAllocations(facultyId, courseId, electiveId);
+      res.json(allocations);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/previous-allocations", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const parsed = insertPreviousAllocationSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json(parsed.error);
+      const allocation = await storage.createPreviousAllocation(parsed.data);
+      res.status(201).json(allocation);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/previous-allocations/:id", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const allocation = await storage.updatePreviousAllocation(id, req.body);
+      res.json(allocation);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/previous-allocations/:id", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deletePreviousAllocation(id);
+      res.status(204).end();
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
   });
 
   return httpServer;

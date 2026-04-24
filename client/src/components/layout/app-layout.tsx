@@ -24,7 +24,9 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Users
+  Users,
+  Mail,
+  History
 } from "lucide-react";
 import { useResetPassword } from "@/hooks/use-api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -43,7 +45,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
     { title: "Dashboard", url: "/admin", icon: LayoutDashboard },
     { title: "Scheme Management", url: "/admin/scheme", icon: Library },
     { title: "User Management", url: "/admin/users", icon: Users },
+    { title: "Previous Allocations", url: "/admin/previous-allocations", icon: History },
     { title: "Deadlines", url: "/admin/deadlines", icon: CalendarClock },
+    { title: "Notifications", url: "/admin/notifications", icon: Mail },
   ];
 
   const facultyLinks = [

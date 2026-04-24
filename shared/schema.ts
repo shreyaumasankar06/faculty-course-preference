@@ -37,8 +37,11 @@ export const courses = pgTable("courses", {
 
 export const previousAllocations = pgTable("previous_allocations", {
   id: serial("id").primaryKey(),
-  facultyId: integer("faculty_id").notNull(), // references users.id
-  courseId: integer("course_id").notNull(), // references courses.id
+  facultyId: integer("faculty_id").notNull().references(() => users.id),
+  semesterId: integer("semester_id").notNull().references(() => semesters.id),
+  courseId: integer("course_id").references(() => courses.id), // references courses.id (optional)
+  electiveId: integer("elective_id").references(() => electives.id), // references electives.id (optional)
+  academicYear: text("academic_year").notNull(), // e.g. 2020-21
 });
 
 export const preferences = pgTable("preferences", {
@@ -88,6 +91,20 @@ export const auditLogs = pgTable("audit_logs", {
   timestamp: timestamp("timestamp").defaultNow(),
 });
 
+export const emailSenders = pgTable("email_senders", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  appPassword: text("app_password").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const emailSettings = pgTable("email_settings", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertProgramSchema = createInsertSchema(programs).omit({ id: true });
 export const insertSemesterSchema = createInsertSchema(semesters)
@@ -112,6 +129,8 @@ export const insertDeadlineSchema = createInsertSchema(deadlines)
 export const insertElectiveSchema = createInsertSchema(electives).omit({ id: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, timestamp: true });
+export const insertEmailSenderSchema = createInsertSchema(emailSenders).omit({ id: true, createdAt: true });
+export const insertEmailSettingsSchema = createInsertSchema(emailSettings).omit({ id: true, updatedAt: true });
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -133,3 +152,7 @@ export type Elective = typeof electives.$inferSelect;
 export type InsertElective = z.infer<typeof insertElectiveSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type EmailSender = typeof emailSenders.$inferSelect;
+export type InsertEmailSender = z.infer<typeof insertEmailSenderSchema>;
+export type EmailSettings = typeof emailSettings.$inferSelect;
+export type InsertEmailSettings = z.infer<typeof insertEmailSettingsSchema>;

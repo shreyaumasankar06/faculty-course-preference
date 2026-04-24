@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useUsers, usePreviousAllocations } from "@/hooks/use-api";
+import { History, UserCircle } from "lucide-react";
 
 export default function FacultyCourses() {
   const { data: courses = [], refetch: refetchCourses, isRefetching: isRefetchingCourses } = useCourses();
@@ -156,57 +158,62 @@ export default function FacultyCourses() {
                     <span>{prog?.name} • {sem?.name} • {c.credits} Credits</span>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-border/50 flex gap-2">
-                    {c.syllabusPath ? (
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className="flex-1 gap-2 rounded-xl border-primary/20 hover:bg-primary/5 hover:text-primary transition-all"
-                            onClick={() => setSelectedCourse(c)}
-                          >
-                            <FileText className="h-4 w-4" /> View Syllabus
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[800px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
-                          <DialogHeader className="p-6 border-b bg-card">
-                            <div className="flex justify-between items-center">
-                              <DialogTitle className="font-serif text-xl">
-                                {c.courseCode}: {c.courseName} - Syllabus
-                              </DialogTitle>
-                              <div className="flex gap-2 mr-8">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="gap-2 rounded-lg"
-                                  onClick={() => window.open(getPublicUrl(c.syllabusPath), '_blank')}
-                                >
-                                  <ExternalLink className="h-4 w-4" /> Open New Tab
-                                </Button>
-                                <a
-                                  href={getPublicUrl(c.syllabusPath)}
-                                  download={`${c.courseCode}_Syllabus.pdf`}
-                                  className="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 gap-2 transition-colors"
-                                >
-                                  <Download className="h-4 w-4" /> Download
-                                </a>
+                  <div className="mt-6 pt-4 border-t border-border/50 grid grid-cols-2 gap-3">
+                    <div className="w-full">
+                      {c.syllabusPath ? (
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className="w-full h-11 gap-2 rounded-xl border-primary/20 hover:bg-primary/5 hover:text-primary transition-all text-sm"
+                              onClick={() => setSelectedCourse(c)}
+                            >
+                              <FileText className="h-4 w-4" /> View Syllabus
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent className="sm:max-w-[800px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
+                            <DialogHeader className="p-6 border-b bg-card">
+                              <div className="flex justify-between items-center">
+                                <DialogTitle className="font-serif text-xl">
+                                  {c.courseCode}: {c.courseName} - Syllabus
+                                </DialogTitle>
+                                <div className="flex gap-2 mr-8">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="gap-2 rounded-lg"
+                                    onClick={() => window.open(getPublicUrl(c.syllabusPath), '_blank')}
+                                  >
+                                    <ExternalLink className="h-4 w-4" /> Open New Tab
+                                  </Button>
+                                  <a
+                                    href={getPublicUrl(c.syllabusPath)}
+                                    download={`${c.courseCode}_Syllabus.pdf`}
+                                    className="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 gap-2 transition-colors"
+                                  >
+                                    <Download className="h-4 w-4" /> Download
+                                  </a>
+                                </div>
                               </div>
+                            </DialogHeader>
+                            <div className="flex-1 bg-muted/30">
+                              <iframe
+                                src={getPublicUrl(c.syllabusPath)}
+                                className="w-full h-full border-none"
+                                title={`${c.courseName} Syllabus`}
+                              />
                             </div>
-                          </DialogHeader>
-                          <div className="flex-1 bg-muted/30">
-                            <iframe
-                              src={getPublicUrl(c.syllabusPath)}
-                              className="w-full h-full border-none"
-                              title={`${c.courseName} Syllabus`}
-                            />
-                          </div>
-                        </DialogContent>
-                      </Dialog>
-                    ) : (
-                      <Button variant="outline" disabled className="flex-1 gap-2 rounded-xl opacity-50 cursor-not-allowed">
-                        <FileText className="h-4 w-4" /> No Syllabus
-                      </Button>
-                    )}
+                          </DialogContent>
+                        </Dialog>
+                      ) : (
+                        <Button variant="outline" disabled className="w-full h-11 gap-2 rounded-xl opacity-50 cursor-not-allowed border-primary/20 border-dashed text-sm">
+                          <FileText className="h-4 w-4" /> No Syllabus
+                        </Button>
+                      )}
+                    </div>
+                    <div className="w-full">
+                      <PreviousAllocationsViewer courseId={c.id} />
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -241,57 +248,62 @@ export default function FacultyCourses() {
                     <span>{e.credits} Credits</span>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-border/50 flex gap-2">
-                    {e.syllabusPath ? (
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className="flex-1 gap-2 rounded-xl border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 transition-all"
-                            onClick={() => setSelectedCourse(e)}
-                          >
-                            <FileText className="h-4 w-4" /> View Syllabus
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[800px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
-                          <DialogHeader className="p-6 border-b bg-card">
-                            <div className="flex justify-between items-center">
-                              <DialogTitle className="font-serif text-xl">
-                                {e.courseCode}: {e.courseName} - Elective Syllabus
-                              </DialogTitle>
-                              <div className="flex gap-2 mr-8">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="gap-2 rounded-lg"
-                                  onClick={() => window.open(getPublicUrl(e.syllabusPath), '_blank')}
-                                >
-                                  <ExternalLink className="h-4 w-4" /> Open New Tab
-                                </Button>
-                                <a
-                                  href={getPublicUrl(e.syllabusPath)}
-                                  download={`${e.courseCode}_Syllabus.pdf`}
-                                  className="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 gap-2 transition-colors border-none"
-                                >
-                                  <Download className="h-4 w-4" /> Download
-                                </a>
+                  <div className="mt-6 pt-4 border-t border-border/50 grid grid-cols-2 gap-3">
+                    <div className="w-full">
+                      {e.syllabusPath ? (
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className="w-full h-11 gap-2 rounded-xl border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 transition-all text-sm"
+                              onClick={() => setSelectedCourse(e)}
+                            >
+                              <FileText className="h-4 w-4" /> View Syllabus
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent className="sm:max-w-[800px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
+                            <DialogHeader className="p-6 border-b bg-card">
+                              <div className="flex justify-between items-center">
+                                <DialogTitle className="font-serif text-xl">
+                                  {e.courseCode}: {e.courseName} - Elective Syllabus
+                                </DialogTitle>
+                                <div className="flex gap-2 mr-8">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="gap-2 rounded-lg"
+                                    onClick={() => window.open(getPublicUrl(e.syllabusPath), '_blank')}
+                                  >
+                                    <ExternalLink className="h-4 w-4" /> Open New Tab
+                                  </Button>
+                                  <a
+                                    href={getPublicUrl(e.syllabusPath)}
+                                    download={`${e.courseCode}_Syllabus.pdf`}
+                                    className="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 gap-2 transition-colors border-none"
+                                  >
+                                    <Download className="h-4 w-4" /> Download
+                                  </a>
+                                </div>
                               </div>
+                            </DialogHeader>
+                            <div className="flex-1 bg-muted/30">
+                              <iframe
+                                src={getPublicUrl(e.syllabusPath)}
+                                className="w-full h-full border-none"
+                                title={`${e.courseName} Syllabus`}
+                              />
                             </div>
-                          </DialogHeader>
-                          <div className="flex-1 bg-muted/30">
-                            <iframe
-                              src={getPublicUrl(e.syllabusPath)}
-                              className="w-full h-full border-none"
-                              title={`${e.courseName} Syllabus`}
-                            />
-                          </div>
-                        </DialogContent>
-                      </Dialog>
-                    ) : (
-                      <Button variant="outline" disabled className="flex-1 gap-2 rounded-xl opacity-50 cursor-not-allowed">
-                        <FileText className="h-4 w-4" /> No Syllabus
-                      </Button>
-                    )}
+                          </DialogContent>
+                        </Dialog>
+                      ) : (
+                        <Button variant="outline" disabled className="w-full h-11 gap-2 rounded-xl opacity-50 cursor-not-allowed border-emerald-200 border-dashed text-sm">
+                          <FileText className="h-4 w-4" /> No Syllabus
+                        </Button>
+                      )}
+                    </div>
+                    <div className="w-full">
+                      <PreviousAllocationsViewer electiveId={e.id} isElective />
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -300,5 +312,65 @@ export default function FacultyCourses() {
         </div>
       )}
     </div>
+  );
+}
+
+function PreviousAllocationsViewer({ courseId, electiveId, isElective = false }: { courseId?: number, electiveId?: number, isElective?: boolean }) {
+  const { data: allocations = [], isLoading } = usePreviousAllocations(
+    isElective ? { electiveId } : { courseId }
+  );
+  const { data: users = [] } = useUsers();
+  const { data: semesters = [] } = useSemesters();
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          className="w-full h-11 gap-2 rounded-xl border-primary/20 hover:bg-primary/5 hover:text-primary transition-all text-sm"
+        >
+          <History className="h-4 w-4" /> View History
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[500px] rounded-2xl">
+        <DialogHeader>
+          <DialogTitle className="font-serif">Previous Allocations</DialogTitle>
+        </DialogHeader>
+        <div className="py-4">
+          {isLoading ? (
+            <div className="text-center py-8 text-muted-foreground">Loading...</div>
+          ) : allocations.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground italic">
+              No previous allocations found for this {isElective ? "elective" : "course"}.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {allocations
+                .sort((a, b) => b.academicYear.localeCompare(a.academicYear))
+                .map((alloc) => {
+                  const user = users.find(u => u.id === alloc.facultyId);
+                  const sem = semesters.find(s => s.id === alloc.semesterId);
+                  return (
+                    <div key={alloc.id} className="flex items-center justify-between p-3 rounded-xl bg-secondary/30 border border-border/50">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                          <UserCircle className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm">{user?.name || "Unknown Faculty"}</p>
+                          <p className="text-xs text-muted-foreground">{sem?.name || `Sem ID: ${alloc.semesterId}`}</p>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="rounded-md">
+                        {alloc.academicYear}
+                      </Badge>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

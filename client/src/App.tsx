@@ -12,6 +12,8 @@ import AdminDashboard from "@/pages/admin/dashboard";
 import AdminScheme from "@/pages/admin/scheme";
 import AdminDeadlines from "@/pages/admin/deadlines";
 import AdminUsers from "@/pages/admin/users";
+import AdminNotifications from "@/pages/admin/notifications";
+import AdminPreviousAllocations from "@/pages/admin/previous-allocations";
 import FacultyDashboard from "@/pages/faculty/dashboard";
 import FacultyCourses from "@/pages/faculty/courses";
 import FacultyPreferences from "@/pages/faculty/preferences";
@@ -76,6 +78,12 @@ function Router() {
       </Route>
       <Route path="/admin/users">
         <ProtectedRoute component={AdminUsers} allowedRole="ADMIN" />
+      </Route>
+      <Route path="/admin/notifications">
+        <ProtectedRoute component={AdminNotifications} allowedRole="ADMIN" />
+      </Route>
+      <Route path="/admin/previous-allocations">
+        <ProtectedRoute component={AdminPreviousAllocations} allowedRole="ADMIN" />
       </Route>
 
       {/* Faculty Routes */}

@@ -1,14 +1,15 @@
 import { db } from "./db";
 import {
   users, programs, semesters, courses, previousAllocations,
-  preferences, deadlines, electives, notifications, auditLogs,
+  preferences, deadlines, electives, notifications, auditLogs, emailSenders, emailSettings,
   type User, type InsertUser, type Program, type InsertProgram,
   type Semester, type InsertSemester, type Course, type InsertCourse,
   type PreviousAllocation, type InsertPreviousAllocation,
   type Preference, type InsertPreference, type Deadline, type InsertDeadline,
-  type Notification, type InsertNotification, type Elective, type InsertElective, type AuditLog, type InsertAuditLog
+  type Notification, type InsertNotification, type Elective, type InsertElective, type AuditLog, type InsertAuditLog,
+  type EmailSender, type InsertEmailSender, type EmailSettings, type InsertEmailSettings
 } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -56,6 +57,20 @@ export interface IStorage {
   createElective(elective: InsertElective): Promise<Elective>;
   updateElective(id: number, elective: Partial<InsertElective>): Promise<Elective>;
   deleteElective(id: number): Promise<void>;
+
+  // Email Notifications
+  getEmailSenders(): Promise<EmailSender[]>;
+  createEmailSender(sender: InsertEmailSender): Promise<EmailSender>;
+  updateEmailSender(id: number, sender: Partial<InsertEmailSender>): Promise<EmailSender>;
+  deleteEmailSender(id: number): Promise<void>;
+  getEmailSettings(): Promise<EmailSettings[]>;
+  updateEmailSetting(key: string, value: string): Promise<EmailSettings>;
+
+  // Previous Allocations
+  getPreviousAllocations(facultyId?: number, courseId?: number, electiveId?: number): Promise<PreviousAllocation[]>;
+  createPreviousAllocation(allocation: InsertPreviousAllocation): Promise<PreviousAllocation>;
+  updatePreviousAllocation(id: number, allocation: Partial<InsertPreviousAllocation>): Promise<PreviousAllocation>;
+  deletePreviousAllocation(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -201,6 +216,70 @@ export class DatabaseStorage implements IStorage {
 
   async deleteElective(id: number): Promise<void> {
     await db.delete(electives).where(eq(electives.id, id));
+  }
+
+  // Email Notifications
+  async getEmailSenders(): Promise<EmailSender[]> {
+    return await db.select().from(emailSenders);
+  }
+
+  async createEmailSender(insertEmailSender: InsertEmailSender): Promise<EmailSender> {
+    const [sender] = await db.insert(emailSenders).values(insertEmailSender).returning();
+    return sender;
+  }
+
+  async updateEmailSender(id: number, partialSender: Partial<InsertEmailSender>): Promise<EmailSender> {
+    const [sender] = await db.update(emailSenders).set(partialSender).where(eq(emailSenders.id, id)).returning();
+    return sender;
+  }
+
+  async deleteEmailSender(id: number): Promise<void> {
+    await db.delete(emailSenders).where(eq(emailSenders.id, id));
+  }
+
+  async getEmailSettings(): Promise<EmailSettings[]> {
+    return await db.select().from(emailSettings);
+  }
+
+  async updateEmailSetting(key: string, value: string): Promise<EmailSettings> {
+    const [existing] = await db.select().from(emailSettings).where(eq(emailSettings.key, key));
+    if (existing) {
+      const [updated] = await db.update(emailSettings).set({ value, updatedAt: new Date() }).where(eq(emailSettings.key, key)).returning();
+      return updated;
+    } else {
+      const [inserted] = await db.insert(emailSettings).values({ key, value }).returning();
+      return inserted;
+    }
+  }
+
+  // Previous Allocations
+  async getPreviousAllocations(facultyId?: number, courseId?: number, electiveId?: number): Promise<PreviousAllocation[]> {
+    const conditions = [];
+    if (facultyId) conditions.push(eq(previousAllocations.facultyId, facultyId));
+    if (courseId) conditions.push(eq(previousAllocations.courseId, courseId));
+    if (electiveId) conditions.push(eq(previousAllocations.electiveId, electiveId));
+
+    let query = db.select().from(previousAllocations);
+
+    if (conditions.length > 0) {
+      return await query.where(and(...conditions)).orderBy(desc(previousAllocations.academicYear));
+    }
+
+    return await query.orderBy(desc(previousAllocations.academicYear));
+  }
+
+  async createPreviousAllocation(insertAllocation: InsertPreviousAllocation): Promise<PreviousAllocation> {
+    const [allocation] = await db.insert(previousAllocations).values(insertAllocation).returning();
+    return allocation;
+  }
+
+  async updatePreviousAllocation(id: number, partialAllocation: Partial<InsertPreviousAllocation>): Promise<PreviousAllocation> {
+    const [allocation] = await db.update(previousAllocations).set(partialAllocation).where(eq(previousAllocations.id, id)).returning();
+    return allocation;
+  }
+
+  async deletePreviousAllocation(id: number): Promise<void> {
+    await db.delete(previousAllocations).where(eq(previousAllocations.id, id));
   }
 }
 
