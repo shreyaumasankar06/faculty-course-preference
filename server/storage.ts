@@ -1,12 +1,12 @@
 import { db } from "./db";
 import {
   users, programs, semesters, courses, previousAllocations,
-  preferences, deadlines, electives, notifications, auditLogs, emailSenders, emailSettings,
+  preferences, deadlines, electives, emailSenders, emailSettings,
   type User, type InsertUser, type Program, type InsertProgram,
   type Semester, type InsertSemester, type Course, type InsertCourse,
   type PreviousAllocation, type InsertPreviousAllocation,
   type Preference, type InsertPreference, type Deadline, type InsertDeadline,
-  type Notification, type InsertNotification, type Elective, type InsertElective, type AuditLog, type InsertAuditLog,
+  type Elective, type InsertElective,
   type EmailSender, type InsertEmailSender, type EmailSettings, type InsertEmailSettings
 } from "@shared/schema";
 import { eq, desc, and, sql } from "drizzle-orm";

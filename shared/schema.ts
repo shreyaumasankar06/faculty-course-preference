@@ -76,20 +76,6 @@ export const electives = pgTable("electives", {
   isActive: boolean("is_active").default(false).notNull(),
 });
 
-export const notifications = pgTable("notifications", {
-  id: serial("id").primaryKey(),
-  title: text("title").notNull(),
-  message: text("message").notNull(),
-  roleTarget: text("role_target").notNull(), // ADMIN, FACULTY, ALL
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const auditLogs = pgTable("audit_logs", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull(), // references users.id
-  action: text("action").notNull(),
-  timestamp: timestamp("timestamp").defaultNow(),
-});
 
 export const emailSenders = pgTable("email_senders", {
   id: serial("id").primaryKey(),
@@ -127,8 +113,6 @@ export const insertDeadlineSchema = createInsertSchema(deadlines)
     deadlineTimestamp: z.coerce.date()
   });
 export const insertElectiveSchema = createInsertSchema(electives).omit({ id: true });
-export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
-export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, timestamp: true });
 export const insertEmailSenderSchema = createInsertSchema(emailSenders).omit({ id: true, createdAt: true });
 export const insertEmailSettingsSchema = createInsertSchema(emailSettings).omit({ id: true, updatedAt: true });
 
@@ -146,12 +130,8 @@ export type Preference = typeof preferences.$inferSelect;
 export type InsertPreference = z.infer<typeof insertPreferenceSchema>;
 export type Deadline = typeof deadlines.$inferSelect;
 export type InsertDeadline = z.infer<typeof insertDeadlineSchema>;
-export type Notification = typeof notifications.$inferSelect;
-export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Elective = typeof electives.$inferSelect;
 export type InsertElective = z.infer<typeof insertElectiveSchema>;
-export type AuditLog = typeof auditLogs.$inferSelect;
-export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type EmailSender = typeof emailSenders.$inferSelect;
 export type InsertEmailSender = z.infer<typeof insertEmailSenderSchema>;
 export type EmailSettings = typeof emailSettings.$inferSelect;
