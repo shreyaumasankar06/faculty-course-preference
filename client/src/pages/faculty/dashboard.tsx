@@ -1,15 +1,19 @@
+import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useSemesters, useDeadlines, usePreferences, usePrograms } from "@/hooks/use-api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Countdown } from "@/components/ui/countdown";
 import { CheckCircle2, AlertCircle, BookOpen, Clock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function FacultyDashboard() {
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const [selectedDashboardDeadlineId, setSelectedDashboardDeadlineId] = useState<string>("");
   const { data: semesters = [], refetch: refetchSemesters, isRefetching: isRefetchingSemesters } = useSemesters();
   const { data: deadlines = [], refetch: refetchDeadlines, isRefetching: isRefetchingDeadlines } = useDeadlines();
   const { data: preferences = [], refetch: refetchPreferences, isRefetching: isRefetchingPreferences } = usePreferences();
@@ -42,8 +46,9 @@ export default function FacultyDashboard() {
   // Get applicable deadlines for active semesters
   // Get applicable deadlines (global)
   const activeDeadlines = [...deadlines].sort((a, b) => new Date(a.deadlineTimestamp).getTime() - new Date(b.deadlineTimestamp).getTime());
-
-  const upcomingDeadline = activeDeadlines.find(d => new Date(d.deadlineTimestamp) > new Date() && !d.isLocked);
+  const trulyActiveDeadlines = activeDeadlines.filter(d => new Date(d.deadlineTimestamp) > new Date() && !d.isLocked);
+  
+  const selectedDashboardDeadline = trulyActiveDeadlines.find(d => d.id.toString() === selectedDashboardDeadlineId);
   const myPrefs = preferences.filter(p => p.facultyId === user?.id);
 
   return (
@@ -53,8 +58,8 @@ export default function FacultyDashboard() {
         <p className="text-muted-foreground mt-2 text-lg">Manage your course preferences for the upcoming academic session.</p>
       </div>
 
-      {upcomingDeadline && (
-        <Countdown targetDate={upcomingDeadline.deadlineTimestamp} />
+      {selectedDashboardDeadline && (
+        <Countdown targetDate={selectedDashboardDeadline.deadlineTimestamp} />
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -114,6 +119,26 @@ export default function FacultyDashboard() {
             <h3 className="text-xl font-serif font-bold mb-2">Submission Status</h3>
             <p className="text-muted-foreground mb-6 flex-1">Check if you have completed your requirements for the current cycle.</p>
 
+            <div className="mb-6 space-y-2">
+              <span className="text-xs font-bold text-accent uppercase tracking-wider ml-1">Active Deadlines</span>
+              <Select value={selectedDashboardDeadlineId} onValueChange={setSelectedDashboardDeadlineId}>
+                <SelectTrigger className="h-11 rounded-xl bg-white shadow-sm border-border/50 font-medium hover:bg-secondary/50 transition-colors">
+                  <SelectValue placeholder="Select an Active Deadline..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-border/50 shadow-2xl">
+                  {trulyActiveDeadlines.length === 0 ? (
+                    <div className="p-4 text-center text-sm text-muted-foreground">No active deadlines available</div>
+                  ) : (
+                    trulyActiveDeadlines.map(d => (
+                      <SelectItem key={d.id} value={d.id.toString()}>
+                        {d.name || "Global Cycle"}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
             {activeSemesters.length > 0 ? (
               <div className="bg-secondary/30 p-6 rounded-xl border border-border/50 text-center space-y-4">
                 {myPrefs.length >= activeSemesters.length ? (
@@ -131,9 +156,17 @@ export default function FacultyDashboard() {
                     </div>
                     <p className="font-semibold text-lg text-amber-700">Action Required</p>
                     <p className="text-sm text-muted-foreground">You have pending submissions for active semesters.</p>
-                    <Button asChild className="w-full mt-2 rounded-xl shadow-lg hover:-translate-y-0.5 transition-transform">
-                      <Link href="/faculty/preferences">Submit Now</Link>
-                    </Button>
+                    {selectedDashboardDeadlineId ? (
+                      <Button asChild className="w-full mt-2 rounded-xl shadow-lg hover:-translate-y-0.5 transition-transform">
+                        <Link href={`/faculty/preferences?deadlineId=${selectedDashboardDeadlineId}`}>
+                          Submit for {selectedDashboardDeadline?.name || "this cycle"}
+                        </Link>
+                      </Button>
+                    ) : (
+                      <p className="text-xs text-muted-foreground bg-white/50 p-2 rounded-lg border border-border/30">
+                        Select a deadline cycle above to proceed with submission.
+                      </p>
+                    )}
                   </>
                 )}
               </div>
