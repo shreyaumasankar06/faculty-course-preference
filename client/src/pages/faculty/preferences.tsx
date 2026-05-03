@@ -46,12 +46,14 @@ export default function FacultyPreferences() {
   const [labSearch, setLabSearch] = useState<string[]>(["", "", ""]);
 
   useEffect(() => {
+    if (selectedDeadlineId || deadlines.length === 0) return;
+
     const params = new URLSearchParams(window.location.search);
     const deadlineIdParam = params.get('deadlineId');
 
-    if (deadlineIdParam) {
+    if (deadlineIdParam && deadlines.some(d => d.id.toString() === deadlineIdParam)) {
       setSelectedDeadlineId(deadlineIdParam);
-    } else if (!selectedDeadlineId && deadlines.length > 0) {
+    } else {
       const now = new Date();
       const firstOpenDeadline = deadlines.find(d => !d.isLocked && new Date(d.deadlineTimestamp) >= now);
       setSelectedDeadlineId((firstOpenDeadline ?? deadlines[0]).id.toString());

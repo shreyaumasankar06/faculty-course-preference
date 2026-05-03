@@ -585,28 +585,35 @@ export async function registerRoutes(
   });
   app.get("/api/preferences/export", authenticateToken, requireAdmin, async (req, res) => {
     try {
-      // 1. Check latest deadline
-      const allDeadlines = await storage.getDeadlines();
-      if (!allDeadlines.length) {
-        return res.status(400).json({ message: "No deadlines found" });
+      const deadlineId = Number(req.query.deadlineId);
+      if (!deadlineId || isNaN(deadlineId)) {
+        return res.status(400).json({ message: "Valid deadlineId is required" });
       }
 
-      const latest = allDeadlines.sort(
-        (a, b) => new Date(b.deadlineTimestamp).getTime() - new Date(a.deadlineTimestamp).getTime()
-      )[0];
+      const allDeadlines = await storage.getDeadlines();
+      const targetDeadline = allDeadlines.find(d => d.id === deadlineId);
 
-      if (!latest.isLocked) {
-        return res.status(400).json({ message: "Deadline is still active" });
+      if (!targetDeadline) {
+        return res.status(404).json({ message: "Deadline not found" });
+      }
+
+      const isClosed = targetDeadline.isLocked || new Date(targetDeadline.deadlineTimestamp) < new Date();
+      if (!isClosed) {
+        return res.status(400).json({ message: "Cannot export preferences for an active deadline" });
       }
 
       // 2. Fetch all data
-      const preferences = await storage.getPreferences();
+      let preferences = await storage.getPreferences();
+      // Filter preferences for this specific deadline
+      preferences = preferences.filter(p => p.deadlineId === deadlineId);
+
       const users = await storage.getUsers();
       const courses = await storage.getCourses();
       const semesters = await storage.getSemesters();
       const electives = await storage.getElectives();
       console.log("ALL ELECTIVES:", electives);
-      // ✅ Keep only latest preference per faculty
+      
+      // ✅ Keep only latest preference per faculty for this deadline
       const latestPreferencesMap = new Map<number, any>();
 
       for (const p of preferences) {

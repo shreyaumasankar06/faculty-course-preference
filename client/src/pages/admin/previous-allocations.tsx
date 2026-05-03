@@ -20,8 +20,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Search, Plus, Edit2, Trash2, History, UserCircle, Save, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { type User, type PreviousAllocation, type Course, type Elective } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 export default function AdminPreviousAllocations() {
+    const { toast } = useToast();
     const { data: users = [] } = useUsers();
     const { data: courses = [] } = useCourses();
     const { data: electives = [] } = useElectives();
@@ -60,6 +62,15 @@ export default function AdminPreviousAllocations() {
         e.preventDefault();
         if (!selectedFaculty) return;
 
+        if (!formData.academicYear || !formData.semesterId || (formData.type === "Theory" ? !formData.courseId : !formData.electiveId)) {
+            toast({
+                title: "Validation Error",
+                description: "Fields cannot be empty",
+                variant: "destructive"
+            });
+            return;
+        }
+
         createAllocation.mutate({
             facultyId: selectedFaculty.id,
             semesterId: parseInt(formData.semesterId),
@@ -77,6 +88,15 @@ export default function AdminPreviousAllocations() {
     const handleUpdate = (e: React.FormEvent) => {
         e.preventDefault();
         if (!editingAllocation) return;
+
+        if (!formData.academicYear || !formData.semesterId || (formData.type === "Theory" ? !formData.courseId : !formData.electiveId)) {
+            toast({
+                title: "Validation Error",
+                description: "Fields cannot be empty",
+                variant: "destructive"
+            });
+            return;
+        }
 
         updateAllocation.mutate({
             id: editingAllocation.id,

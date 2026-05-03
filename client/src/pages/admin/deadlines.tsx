@@ -9,8 +9,10 @@ import { CalendarClock, Plus, RefreshCw, Trash2, Eye, EyeOff } from "lucide-reac
 import { format } from "date-fns";
 import { type Deadline } from "@shared/schema";
 import { Download } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function AdminDeadlines() {
+  const { toast } = useToast();
   const { data: deadlines = [], refetch: refetchDeadlines } = useDeadlines();
   const { data: semesters = [], refetch: refetchSemesters } = useSemesters();
   const { data: programs = [], refetch: refetchPrograms } = usePrograms();
@@ -35,9 +37,20 @@ export default function AdminDeadlines() {
     if (!date) return;
 
     const dateTimeString = `${date}T${time}:00`;
+    const deadlineDate = new Date(dateTimeString);
+    
+    if (deadlineDate < new Date()) {
+      toast({
+        title: "Invalid Deadline",
+        description: "Invalid deadline closing time. It cannot be before the current time.",
+        variant: "destructive"
+      });
+      return;
+    }
+
     createDeadline.mutate({
       name: deadlineName,
-      deadlineTimestamp: new Date(dateTimeString),
+      deadlineTimestamp: deadlineDate,
       isLocked: false
     }, {
       onSuccess: () => { setDeadlineName(""); setDate(""); }

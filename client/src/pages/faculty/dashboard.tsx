@@ -154,15 +154,15 @@ export default function FacultyDashboard() {
               </Select>
             </div>
 
-            {allActiveSemesters.length > 0 ? (
+            {selectedDashboardDeadlineId ? (
               <div className="bg-secondary/30 p-6 rounded-xl border border-border/50 text-center space-y-4">
-                {myPrefs.length >= allActiveSemesters.length ? (
+                {myPrefs.some(p => p.deadlineId.toString() === selectedDashboardDeadlineId) ? (
                   <>
                     <div className="mx-auto w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
                       <CheckCircle2 className="h-8 w-8 text-emerald-600" />
                     </div>
                     <p className="font-semibold text-lg text-emerald-700">All caught up!</p>
-                    <p className="text-sm text-muted-foreground">You have submitted preferences for all active semesters.</p>
+                    <p className="text-sm text-muted-foreground">You have submitted preferences for this cycle.</p>
                   </>
                 ) : (
                   <>
@@ -170,20 +170,18 @@ export default function FacultyDashboard() {
                       <AlertCircle className="h-8 w-8 text-amber-600" />
                     </div>
                     <p className="font-semibold text-lg text-amber-700">Action Required</p>
-                    <p className="text-sm text-muted-foreground">You have pending submissions for active semesters.</p>
-                    {selectedDashboardDeadlineId ? (
-                      <Button asChild className="w-full mt-2 rounded-xl shadow-lg hover:-translate-y-0.5 transition-transform">
-                        <Link href={`/faculty/preferences?deadlineId=${selectedDashboardDeadlineId}`}>
-                          Submit for {selectedDashboardDeadline?.name || "this cycle"}
-                        </Link>
-                      </Button>
-                    ) : (
-                      <p className="text-xs text-muted-foreground bg-white/50 p-2 rounded-lg border border-border/30">
-                        Select a deadline cycle above to proceed with submission.
-                      </p>
-                    )}
+                    <p className="text-sm text-muted-foreground">You have pending submissions for this cycle.</p>
+                    <Button asChild className="w-full mt-2 rounded-xl shadow-lg hover:-translate-y-0.5 transition-transform">
+                      <Link href={`/faculty/preferences?deadlineId=${selectedDashboardDeadlineId}`}>
+                        Submit for {selectedDashboardDeadline?.name || "this cycle"}
+                      </Link>
+                    </Button>
                   </>
                 )}
+              </div>
+            ) : trulyActiveDeadlines.length > 0 ? (
+              <div className="bg-secondary/30 p-6 rounded-xl border border-border/50 text-center">
+                <p className="text-sm text-muted-foreground">Select a deadline cycle above to check your status.</p>
               </div>
             ) : (
               <div className="bg-secondary/30 p-6 rounded-xl border border-border/50 text-center">
