@@ -734,10 +734,14 @@ export async function registerRoutes(
   });
 
   // User Management
-  app.get(api.users.list.path, authenticateToken, requireAdmin, async (req, res) => {
+  app.get(api.users.list.path, authenticateToken, async (req, res) => {
     try {
       const users = await storage.getUsers();
-      res.json(users);
+      const safeUsers = users.map(u => {
+        const { passwordHash, ...safeUser } = u;
+        return safeUser;
+      });
+      res.json(safeUsers);
     } catch (err: any) {
       res.status(500).json({ message: err.message || "Internal server error" });
     }
