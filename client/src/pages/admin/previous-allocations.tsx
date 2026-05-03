@@ -71,6 +71,18 @@ export default function AdminPreviousAllocations() {
             return;
         }
 
+        if (formData.type === "Theory") {
+            const selectedCourse = courses.find(c => c.id.toString() === formData.courseId);
+            if (selectedCourse && selectedCourse.semesterId.toString() !== formData.semesterId) {
+                toast({
+                    title: "Validation Error",
+                    description: "The selected course does not belong to the selected semester.",
+                    variant: "destructive"
+                });
+                return;
+            }
+        }
+
         createAllocation.mutate({
             facultyId: selectedFaculty.id,
             semesterId: parseInt(formData.semesterId),
@@ -96,6 +108,18 @@ export default function AdminPreviousAllocations() {
                 variant: "destructive"
             });
             return;
+        }
+
+        if (formData.type === "Theory") {
+            const selectedCourse = courses.find(c => c.id.toString() === formData.courseId);
+            if (selectedCourse && selectedCourse.semesterId.toString() !== formData.semesterId) {
+                toast({
+                    title: "Validation Error",
+                    description: "The selected course does not belong to the selected semester.",
+                    variant: "destructive"
+                });
+                return;
+            }
         }
 
         updateAllocation.mutate({

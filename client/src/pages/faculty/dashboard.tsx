@@ -93,7 +93,7 @@ export default function FacultyDashboard() {
               </Select>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-[240px] overflow-y-auto pr-2">
               {activeSemesters.length === 0 ? (
                 <div className="text-sm p-4 bg-secondary rounded-lg">No active semesters currently open.</div>
               ) : (
