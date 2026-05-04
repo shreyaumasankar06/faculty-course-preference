@@ -876,7 +876,7 @@ export async function registerRoutes(
         submissions: sql<number>`count(distinct ${preferences.facultyId})::int`.as("submissions"),
       })
       .from(preferences)
-      .where(sql`${preferences.submittedAt} >= now() - interval '30 days'`)
+      .where(eq(preferences.deadlineId, currentDeadlineId))
       .groupBy(dayExpr)
       .orderBy(dayExpr);
 
