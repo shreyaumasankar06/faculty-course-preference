@@ -628,15 +628,28 @@ export async function registerRoutes(
 
       const filteredPreferences = Array.from(latestPreferencesMap.values());
 
-      // 3. Filter semesters (1, 3, 5)
-      const validSemIds = semesters
-        .filter(s => s.name.includes("1") || s.name.includes("3") || s.name.includes("5"))
-        .map(s => s.id);
-
       const getCourseName = (id: number | null) => {
         if (!id) return "";
-        const course = courses.find(c => c.id === id && validSemIds.includes(c.semesterId));
+        const course = courses.find(c => c.id === id);
         return course ? course.courseName : "";
+      };
+      const getCourseNamesList = (ids: any) => {
+        if (!ids) return "";
+        if (typeof ids === "string") {
+          try {
+            ids = JSON.parse(ids);
+          } catch {
+            return "";
+          }
+        }
+        if (!Array.isArray(ids)) return "";
+        return ids
+          .map(id => {
+            const course = courses.find(c => c.id === Number(id));
+            return course ? course.courseName : "";
+          })
+          .filter(Boolean)
+          .join(", ");
       };
       const getElectiveNames = (ids: any) => {
         if (!ids) return "";
@@ -676,6 +689,7 @@ export async function registerRoutes(
           "Lab Pref 1": getCourseName(p.labPref1),
           "Lab Pref 2": getCourseName(p.labPref2),
           "Lab Pref 3": getCourseName(p.labPref3),
+          "Courses Checklist": getCourseNamesList(p.coursesChecklist ?? []),
           "Electives": getElectiveNames(p.electivesChecklist ?? [])
         };
       });
